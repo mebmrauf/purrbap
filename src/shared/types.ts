@@ -1,5 +1,7 @@
 export type StrictnessLevel = 'chill' | 'balanced' | 'strict';
 
+export type InterventionStyle = 'gentle' | 'swat';
+
 export type CatBreed = 'calico' | 'persian' | 'deshi' | 'tuxedo' | 'orange';
 
 export type CatPersona = 'female' | 'male' | 'classic';
@@ -9,6 +11,18 @@ export type CatAccessory = 'none' | 'headphones' | 'gradcap' | 'scarf' | 'sungla
 export type SoundscapeType = 'off' | 'rain' | 'brown' | 'breeze' | 'fireplace' | 'night';
 
 export type TypingSoundStyle = 'thock' | 'typewriter' | 'marimba' | 'off';
+
+export type SearchEngine = 'duckduckgo' | 'brave' | 'bing' | 'google';
+
+export type RoomTheme = 'study' | 'sunny' | 'rainy' | 'moonlit' | 'garden' | 'booknook';
+
+export type RoomProp = 'window' | 'plant' | 'lamp' | 'books' | 'rug' | 'garland';
+
+export type UserFeeling = 'good' | 'tired' | 'stressed' | 'low';
+
+export type ToyType = 'yarn' | 'butterfly' | 'feather';
+
+export type GiftKind = 'crane' | 'leaf' | 'flower' | 'cookie';
 
 export type CompanionLang = 'en' | 'banglish' | 'bn';
 
@@ -26,6 +40,18 @@ export type CatMood =
   | 'napping'
   | 'petted'
   | 'minimized';
+
+export type CatExpression =
+  | 'neutral'
+  | 'curious'
+  | 'excited'
+  | 'proud'
+  | 'confused'
+  | 'sleepy'
+  | 'surprised'
+  | 'mischievous'
+  | 'shy'
+  | 'comforting';
 
 export type VerdictAction = 'allow' | 'warn' | 'swat' | 'ambiguous';
 
@@ -126,10 +152,16 @@ export interface SemanticAiSettings {
 export interface Settings {
   settingsVersion?: number;
   strictness: StrictnessLevel;
+  interventionStyle: InterventionStyle;
   soundEnabled: boolean;
+  quietMode: boolean;
+  sfxVolume: number;
   typingSound: TypingSoundStyle;
   showWhenIdle: boolean;
+  companionPaused: boolean;
   wellnessNudgesEnabled: boolean;
+  partnerCatEnabled: boolean;
+  roamingEnabled: boolean;
   catMinimized: boolean;
   catBreed: CatBreed;
   catPersona: CatPersona;
@@ -142,6 +174,10 @@ export interface Settings {
   autoPauseOnBlur: boolean;
   soundscape: SoundscapeType;
   soundscapeVolume: number;
+  searchEngine: SearchEngine;
+  roomTheme: RoomTheme;
+  roomProps: RoomProp[];
+  showRoomOnPages: boolean;
   customAllowHosts: string[];
   customBlockHosts: string[];
   defaultDurationMinutes: number;
@@ -172,6 +208,16 @@ export interface HabitData {
   lastCheckInDate: string;
   hangoutTreatsDate: string;
   hangoutTreatsToday: number;
+  lastCaredAt?: number;
+  smallWins: string[];
+  breathsTaken: number;
+  giftsReceived: number;
+  careActionsWeek: number;
+  careWeekStart: string;
+  lastFeeling?: UserFeeling;
+  activeToy: ToyType;
+  earnedStickers: string[];
+  totalFocusMinutes: number;
 }
 
 export interface PurrBapSnapshot {
@@ -194,6 +240,9 @@ export interface OverlayPushMessage {
   catName: string;
   companionLang: CompanionLang;
   showWhenIdle: boolean;
+  companionPaused?: boolean;
+  partnerCatEnabled?: boolean;
+  roamingEnabled?: boolean;
   focusLensEnabled: boolean;
   goal: string;
   endsAt: number | null;
@@ -201,7 +250,15 @@ export interface OverlayPushMessage {
   minimized: boolean;
   position: CatPosition;
   soundEnabled: boolean;
+  quietMode?: boolean;
+  sfxVolume?: number;
   typingSound: TypingSoundStyle;
+  soundscape: SoundscapeType;
+  roomTheme?: RoomTheme;
+  roomProps?: RoomProp[];
+  showRoomOnPages?: boolean;
+  interventionStyle?: InterventionStyle;
+  activeToy?: ToyType;
   warning?: {
     reason: string;
     countdownSeconds: number;
@@ -223,8 +280,9 @@ export interface OverlayPushMessage {
 
 export interface OverlayActionMessage {
   type: 'OVERLAY_ACTION';
-  action: 'pet' | 'yarn' | 'cheer' | 'wellness';
+  action: 'pet' | 'yarn' | 'cheer' | 'feed' | 'boop' | 'nap' | 'wellness' | 'breathe' | 'gift' | 'butterfly' | 'feather' | 'highfive' | 'peekaboo' | 'bubbles' | 'playfight' | 'mood-good' | 'mood-tired' | 'mood-stressed' | 'mood-low';
   text?: string;
+  giftKind?: GiftKind;
 }
 
 export type RuntimeRequest =
@@ -244,7 +302,19 @@ export type RuntimeRequest =
   | { type: 'UNLOCK_ACCESSORY'; accessory: CatAccessory }
   | { type: 'PET_CAT' }
   | { type: 'PLAY_YARN' }
-  | { type: 'TRIGGER_OVERLAY_ACTION'; action: 'pet' | 'yarn' | 'cheer' }
+  | { type: 'FEED_CAT' }
+  | { type: 'BOOP_CAT' }
+  | { type: 'ADD_SMALL_WIN'; text: string }
+  | { type: 'UPDATE_SMALL_WIN'; index: number; text: string }
+  | { type: 'DELETE_SMALL_WIN'; index: number }
+  | { type: 'DRAW_SMALL_WIN' }
+  | { type: 'EXPORT_BACKUP' }
+  | { type: 'IMPORT_BACKUP'; payload: unknown }
+  | { type: 'LOG_BREATH' }
+  | { type: 'LOG_GIFT' }
+  | { type: 'SET_FEELING'; feeling: UserFeeling }
+  | { type: 'SET_TOY'; toy: ToyType }
+  | { type: 'TRIGGER_OVERLAY_ACTION'; action: OverlayActionMessage['action']; giftKind?: GiftKind }
   | { type: 'SET_SOUNDSCAPE'; soundscape: SoundscapeType; volume: number }
   | { type: 'USER_CLOSE_CURRENT_TAB'; hostname: string; reason: string; url?: string; title?: string }
   | { type: 'WARNING_TIMEOUT'; hostname: string; reason: string; url?: string; title?: string }

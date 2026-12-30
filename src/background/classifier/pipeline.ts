@@ -66,7 +66,7 @@ export async function classifyPage(
   const summary = buildSemanticSummary(meta);
   const cacheKey = `${fastHash(session.goal)}:${fastHash(host + meta.pathname)}:${fastHash(meta.title)}`;
 
-  // Tier 2A: zero-download Chrome built-in AI (Gemini Nano) when available and enabled
+  // Tier 2A: zero-download built-in browser AI when available and enabled
   if (settings.geminiNanoEnabled && session.goal.trim().length >= 2) {
     const cached = semanticCache.get(cacheKey);
     if (cached) return cached;

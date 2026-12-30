@@ -1,17 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addSmallWin,
   advanceSessionPhase,
   applyDailyCheckIn,
   awardHangoutInteraction,
+  deleteSmallWin,
   earlyExitPhraseMatches,
+  feedCatSnack,
   getEarlyExitPolicy,
   grantExcusePass,
   pauseFocusSession,
   recordBapStats,
+  recordCalmBreath,
+  recordGiftReceived,
   recordStrikeAndCheckLock,
   resumeFocusSession,
+  setActiveToy,
+  setUserFeeling,
   startFocusSession,
-  stopFocusSession
+  stopFocusSession,
+  updateSmallWin
 } from '../src/background/state-machine';
 import {
   createDefaultHabit,
@@ -160,11 +168,61 @@ describe('PurrBap session state machine', () => {
     expect(habit.bondXp).toBe(resetStreak.habit.bondXp + 10);
   });
 
+  it('feeds gourmet treats when available and free snacks when treats are zero', () => {
+    const base = { ...createDefaultHabit(), treats: 1, bondXp: 10 };
+    const gourmet = feedCatSnack(base, 5000);
+    expect(gourmet.gourmet).toBe(true);
+    expect(gourmet.habit.treats).toBe(0);
+    expect(gourmet.habit.bondXp).toBe(16);
+    expect(gourmet.habit.lastCaredAt).toBe(5000);
+
+    const snack = feedCatSnack(gourmet.habit, 6000);
+    expect(snack.gourmet).toBe(false);
+    expect(snack.habit.treats).toBe(0);
+    expect(snack.habit.bondXp).toBe(18);
+    expect(snack.habit.lastCaredAt).toBe(6000);
+  });
+
+  it('stores small wins, calm breaths, gifts, feelings, and toy preferences', () => {
+    let habit = createDefaultHabit();
+    habit = addSmallWin(habit, 'Finished recursion practice');
+    habit = addSmallWin(habit, 'finished recursion practice');
+    expect(habit.smallWins).toHaveLength(1);
+    expect(habit.smallWins[0]).toBe('Finished recursion practice');
+
+    habit = recordCalmBreath(habit, 1000);
+    expect(habit.breathsTaken).toBe(1);
+
+    habit = recordGiftReceived(habit);
+    expect(habit.giftsReceived).toBe(1);
+
+    habit = setUserFeeling(habit, 'stressed', 2000);
+    expect(habit.lastFeeling).toBe('stressed');
+
+    habit = setActiveToy(habit, 'butterfly');
+    expect(habit.activeToy).toBe('butterfly');
+  });
+
   it('defaults showWhenIdle, wellnessNudgesEnabled, and typingSound in v0.2.0', () => {
     const settings = createDefaultSettings();
     expect(settings.showWhenIdle).toBe(true);
     expect(settings.wellnessNudgesEnabled).toBe(true);
     expect(settings.typingSound).toBe('thock');
     expect(settings.settingsVersion).toBe(2);
+  });
+
+  it('edits and deletes small wins safely without corrupting bounds', () => {
+    let habit = addSmallWin(createDefaultHabit(), 'First win');
+    habit = addSmallWin(habit, 'Second win');
+    expect(habit.smallWins).toEqual(['Second win', 'First win']);
+
+    habit = updateSmallWin(habit, 1, 'Edited first win');
+    expect(habit.smallWins[1]).toBe('Edited first win');
+    expect(updateSmallWin(habit, 9, 'Nope').smallWins).toHaveLength(2);
+    expect(updateSmallWin(habit, 0, '   ').smallWins[0]).toBe('Second win');
+
+    habit = deleteSmallWin(habit, 0);
+    expect(habit.smallWins).toEqual(['Edited first win']);
+    expect(deleteSmallWin(habit, -1).smallWins).toEqual(['Edited first win']);
   });
 });

@@ -5,8 +5,8 @@
   --muted: #76675c;
   --border: #e6dac9;
   --soft: #d9cbb8;
-  --accent: #d96b4c;
-  --accent-dark: #c55a3c;
+  --accent: #b84a2b;
+  --accent-dark: #9d3d23;
   --sage: #2f7048;
   --radius-card: 1.125rem;
   --radius-md: 0.75rem;
@@ -344,6 +344,11 @@ h3 {
   box-shadow: 0 2px 8px rgba(47, 112, 72, 0.25);
 }
 
+.btn-primary.is-dirty {
+  background: #b8562b;
+  box-shadow: 0 0 0 2px rgba(217, 107, 76, 0.28);
+}
+
 .toast {
   position: fixed;
   right: 1.375rem;
@@ -646,6 +651,66 @@ code {
   color: var(--muted);
 }
 
+.room-preview-box {
+  margin-top: 0.625rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  background: #f5eee4;
+}
+
+.room-preview-box svg {
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+}
+
+.room-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.25rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.625rem;
+}
+
+.room-theme-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: #fdfbf8;
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.room-theme-btn.active {
+  border-color: var(--accent);
+  background: #fdf2ec;
+  box-shadow: 0 0 0 2px rgba(184, 74, 43, 0.16);
+}
+
+.room-swatch {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  flex-shrink: 0;
+}
+
+.room-props-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem 1rem;
+  margin-top: 0.625rem;
+}
+
 .heatmap-wrap {
   display: flex;
   flex-direction: column;
@@ -666,16 +731,82 @@ code {
   color: var(--muted);
 }
 
+.heatmap-hour {
+  font-size: 0.55rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+}
+
 .heat-cell {
   height: 0.875rem;
   border-radius: 0.1875rem;
   background: #efe5d5;
 }
 
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 .heat-cell.l1 { background: #f2c9a6; }
 .heat-cell.l2 { background: #e89b72; }
 .heat-cell.l3 { background: #d66d4a; }
 .heat-cell.l4 { background: #9c3b24; }
+
+.options-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+@media (max-width: 60rem) {
+  .options-sticker-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.options-sticker-card {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: #fdfbf8;
+}
+
+.options-sticker-card.locked {
+  opacity: 0.62;
+  border-style: dashed;
+}
+
+.options-sticker-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.options-sticker-copy strong {
+  font-size: 0.8125rem;
+}
+
+.options-sticker-copy span {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
 
 @media (max-width: 60rem) {
   .settings-grid {

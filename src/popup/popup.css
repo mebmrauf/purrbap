@@ -6,8 +6,8 @@
   --muted: #76675c;
   --line: #e6dac9;
   --line-strong: #d4c4ae;
-  --accent: #d96b4c;
-  --accent-hover: #c55a3c;
+  --accent: #b84a2b;
+  --accent-hover: #9d3d23;
   --accent-soft: #fdf0eb;
   --sage: #2f7048;
   --sage-soft: #e6f4eb;
@@ -126,11 +126,22 @@ h1 {
   background: var(--surface-soft);
 }
 
+.icon-btn.is-paused {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fffaf5;
+}
+
+.icon-btn.is-paused:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
 /* Segmented Tabs */
 .nav-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
   padding: 3px;
   background: var(--surface-soft);
   border-radius: 11px;
@@ -233,11 +244,17 @@ h1 {
   background: var(--surface);
   color: var(--ink);
   border-radius: 8px;
-  padding: 4px 9px;
+  min-height: 26px;
+  padding: 4px 10px;
   font-size: 10.5px;
   font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
+}
+
+.ghost-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .ghost-btn:hover {
@@ -670,7 +687,9 @@ h1 {
   font-size: 10.5px;
   font-weight: 700;
   cursor: pointer;
-  padding: 0;
+  min-height: 24px;
+  padding: 2px 5px;
+  border-radius: 6px;
 }
 
 .muted-link {
@@ -740,27 +759,43 @@ h1 {
   margin-top: 2px;
 }
 
-/* Companion Tab */
+/* Companion Tab (compacted so all 3 tabs fit inside 600px max popup height) */
 .companion-card {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
+  padding: 8px 11px;
+}
+
+.companion-card .field {
+  margin-bottom: 5px;
+}
+
+.companion-card .text-input {
+  height: 29px;
+  font-size: 11.5px;
+}
+
+.companion-card .segmented button,
+.companion-card .pill-grid button {
+  height: 25px;
+  font-size: 10.5px;
 }
 
 .stage-box {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px;
-  margin-bottom: 10px;
-  border-radius: 14px;
+  gap: 10px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border-radius: 12px;
   background: radial-gradient(circle at 35% 40%, #fffaf2, #efe5d5);
   border: 1px solid var(--line);
 }
 
 .stage-cat {
-  width: 92px;
-  height: 84px;
+  width: 68px;
+  height: 62px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -768,8 +803,8 @@ h1 {
 }
 
 .stage-cat svg {
-  width: 92px;
-  height: 84px;
+  width: 68px;
+  height: 62px;
 }
 
 .stage-meta {
@@ -828,20 +863,28 @@ h1 {
   padding: 2px 2px 0;
 }
 
+.toggle-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .footer-toggles {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 9px;
 }
 
 .switch-label {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-size: 11px;
   font-weight: 600;
   color: var(--muted);
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .switch-label input {
@@ -937,6 +980,23 @@ h1 {
   text-overflow: ellipsis;
 }
 
+.home-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.care-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  white-space: nowrap;
+}
+
 .streak-pill {
   font-size: 10px;
   font-weight: 800;
@@ -988,6 +1048,11 @@ h1 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
+}
+
+.home-actions.home-actions-4 {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
 }
 
 .companion-act-btn {
@@ -1056,6 +1121,7 @@ h1 {
 .accent-pill-btn {
   border: none;
   border-radius: 8px;
+  min-height: 26px;
   padding: 5px 10px;
   font-size: 10.5px;
   font-weight: 800;
@@ -1064,6 +1130,172 @@ h1 {
   cursor: pointer;
 }
 
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 .accent-pill-btn:hover {
   background: var(--accent-hover);
+}
+
+.feeling-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.feeling-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  margin-right: 2px;
+}
+
+.feeling-chip {
+  flex: 1;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 6px;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.feeling-chip:hover {
+  background: var(--surface-soft);
+}
+
+.feeling-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-hover);
+}
+
+.win-jar-card {
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.win-jar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.win-form {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.win-form .text-input {
+  height: 29px;
+  font-size: 11.5px;
+}
+
+.win-preview-text {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.play-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.win-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 126px;
+  overflow-y: auto;
+}
+
+.win-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 11.5px;
+}
+
+.win-item-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.win-empty {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 2px 0 0;
+}
+
+.scrapbook-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.sticker-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  text-align: center;
+}
+
+.sticker-tile.earned {
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+
+.sticker-tile.locked {
+  opacity: 0.62;
+}
+
+.sticker-name {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.15;
 }

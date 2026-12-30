@@ -5,6 +5,7 @@ import {
   STRICTNESS_CONFIG,
   STUDY_KEYWORDS
 } from '../../shared/constants';
+import { keywordMatches } from '../../shared/format';
 import { normalizeHost } from '../../shared/hash';
 import type { PageMeta, SessionState, Settings, Verdict } from '../../shared/types';
 import { analyzeSiteSignal } from './site-adapters';
@@ -12,20 +13,21 @@ import { analyzeSiteSignal } from './site-adapters';
 function tokenize(text: string): string[] {
   return text
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
-    .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
+    .filter((w) => w.length >= 2 && !STOPWORDS.has(w));
 }
 
 function roughStem(word: string): string {
-  if (word.length <= 4) return word;
+  // Only apply English suffix stripping to ASCII tokens so Bangla/non-Latin words stay intact
+  if (word.length <= 4 || /[^\x00-\x7f]/.test(word)) return word;
   return word.replace(/(ing|tion|sions|ment|ness|ies|es|s|ed)$/, '');
 }
 
 function phraseHits(haystack: string, phrases: string[]): number {
   let count = 0;
   for (const phrase of phrases) {
-    if (haystack.includes(phrase)) count++;
+    if (keywordMatches(haystack, phrase)) count++;
   }
   return count;
 }
@@ -35,13 +37,16 @@ function goalOverlapScore(goal: string, weightedText: { text: string; weight: nu
   if (goalTokens.length === 0) return 0;
 
   const uniqueGoal = Array.from(new Set(goalTokens));
+  const preparedChunks = weightedText.map((chunk) => ({
+    weight: chunk.weight,
+    tokens: tokenize(chunk.text).map(roughStem)
+  }));
   let matchedWeight = 0;
 
   for (const token of uniqueGoal) {
     let best = 0;
-    for (const chunk of weightedText) {
-      const tokens = tokenize(chunk.text).map(roughStem);
-      if (tokens.some((t) => t === token || (t.length >= 4 && (t.startsWith(token) || token.startsWith(t))))) {
+    for (const chunk of preparedChunks) {
+      if (chunk.tokens.some((t) => t === token || (t.length >= 4 && token.length >= 4 && (t.startsWith(token) || token.startsWith(t))))) {
         best = Math.max(best, chunk.weight);
       }
     }

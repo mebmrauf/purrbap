@@ -26,6 +26,12 @@
             </svg>
             <span id="treat-count">0</span>
           </span>
+          <button id="pause-companion-btn" class="icon-btn" title="Pause / Snooze PurrBap" aria-label="Pause or resume PurrBap" aria-pressed="false">
+            <svg id="pause-companion-icon" viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">
+              <rect x="3.5" y="2.5" width="3.2" height="11" rx="1" />
+              <rect x="9.3" y="2.5" width="3.2" height="11" rx="1" />
+            </svg>
+          </button>
           <button id="open-focus-tab" class="icon-btn" title="Open Focus Tab" aria-label="Open PurrBap Focus Tab">
             <svg viewBox="0 0 18 18" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2.5" y="3.5" width="13" height="11" rx="2" />
@@ -43,31 +49,38 @@
         </div>
       </header>
 
-      <!-- Clean 3-Tab Navigation -->
-      <nav class="nav-tabs nav-tabs-3" aria-label="Popup views">
-        <button type="button" class="nav-tab active" data-tab="home">
-          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.2L8 2.6l5.5 4.6v5.7a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V7.2z" /></svg>
+      <!-- Clean 4-Tab Navigation -->
+      <nav class="nav-tabs nav-tabs-4" role="tablist" aria-label="Popup views">
+        <button type="button" class="nav-tab active" role="tab" id="tab-home" aria-selected="true" aria-controls="panel-home" data-tab="home">
+          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 7.2L8 2.6l5.5 4.6v5.7a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V7.2z" /></svg>
           <span>Home</span>
         </button>
-        <button type="button" class="nav-tab" data-tab="focus">
-          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="5.5" /><polyline points="8 5 8 8 10.2 9.4" /></svg>
+        <button type="button" class="nav-tab" role="tab" id="tab-play" aria-selected="false" aria-controls="panel-play" data-tab="play">
+          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5"/><path d="M4.2 6.2c2.2.8 5 .8 7.6-.2M4.4 9.8c2.2-.8 5-.8 7.2.2"/></svg>
+          <span>Play</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" id="tab-focus" aria-selected="false" aria-controls="panel-focus" data-tab="focus">
+          <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="4.5" /><polyline points="6 3.5 6 6 7.8 7.1" /></svg>
           <span>Focus</span>
         </button>
-        <button type="button" class="nav-tab" data-tab="companion">
-          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7L4 2.5l3 2.3h2l3-2.3L13 7c0 3.4-2.2 5.8-5 5.8S3 10.4 3 7z" /></svg>
+        <button type="button" class="nav-tab" role="tab" id="tab-companion" aria-selected="false" aria-controls="panel-companion" data-tab="companion">
+          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 7L4 2.5l3 2.3h2l3-2.3L13 7c0 3.4-2.2 5.8-5 5.8S3 10.4 3 7z" /></svg>
           <span>Style</span>
         </button>
       </nav>
 
       <!-- TAB 1: HOME (Companion First) -->
-      <div class="tab-panel" id="panel-home">
+      <div class="tab-panel" id="panel-home" role="tabpanel" aria-labelledby="tab-home">
         <section class="card home-hero-card">
           <div class="home-stage">
             <div class="home-cat" id="home-cat-preview" aria-label="Your cat companion"></div>
             <div class="home-copy">
               <div class="home-title-row">
                 <strong id="home-cat-title">Calico</strong>
-                <span class="streak-pill" id="home-streak-pill">Day 1</span>
+                <div class="home-badges">
+                  <span class="care-pill" id="home-care-pill">Cozy</span>
+                  <span class="streak-pill" id="home-streak-pill">Day 1</span>
+                </div>
               </div>
               <p class="home-greeting" id="home-greeting">Cozy tab vibes.</p>
               <div class="bond-bar-wrap">
@@ -83,53 +96,97 @@
           </div>
 
           <div class="home-actions">
-            <button type="button" class="companion-act-btn" id="home-pet-btn">
-              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.2s-4.8-3-4.8-6.4A2.8 2.8 0 0 1 8 5.1a2.8 2.8 0 0 1 4.8 1.7c0 3.4-4.8 6.4-4.8 6.4z"/></svg>
+            <button type="button" class="companion-act-btn" id="home-pet-btn" title="Pet your cat">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.2s-4.8-3-4.8-6.4A2.8 2.8 0 0 1 8 5.1a2.8 2.8 0 0 1 4.8 1.7c0 3.4-4.8 6.4-4.8 6.4z"/></svg>
               <span>Pet</span>
             </button>
-            <button type="button" class="companion-act-btn" id="home-yarn-btn">
-              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="5"/><path d="M4.2 6.2c2.2.8 5 .8 7.6-.2M4.4 9.8c2.2-.8 5-.8 7.2.2M6.2 3.5c1.5 2.5 1.8 6 .4 9"/></svg>
-              <span>Yarn</span>
+            <button type="button" class="companion-act-btn" id="home-feed-btn" title="Feed a snack or treat">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8c-1.4 2.5-4.1 3.4-7.1 3L3 13V3l3.4 2c3-.4 5.7.5 7.1 3z"/><circle cx="10.2" cy="7.5" r="0.6" fill="currentColor" stroke="none"/></svg>
+              <span>Feed</span>
             </button>
-            <button type="button" class="companion-act-btn" id="home-cheer-btn">
-              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="8 2 9.8 6 14 6.5 10.9 9.3 11.7 13.5 8 11.4 4.3 13.5 5.1 9.3 2 6.5 6.2 6"/></svg>
-              <span>Cheer</span>
+            <button type="button" class="companion-act-btn" id="home-breathe-btn" title="Guided 30-second calm breath">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5" opacity="0.5"/><circle cx="8" cy="8" r="2.2"/></svg>
+              <span>Breathe</span>
             </button>
           </div>
+          <div class="feeling-row" role="group" aria-label="How are you feeling?">
+            <span class="feeling-label">Feeling</span>
+            <button type="button" class="feeling-chip" aria-pressed="false" data-feeling="good">Good</button>
+            <button type="button" class="feeling-chip" aria-pressed="false" data-feeling="tired">Tired</button>
+            <button type="button" class="feeling-chip" aria-pressed="false" data-feeling="stressed">Stressed</button>
+            <button type="button" class="feeling-chip" aria-pressed="false" data-feeling="low">Low</button>
+          </div>
           <p class="home-feedback hidden" id="home-feedback" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="card win-jar-card">
+          <div class="win-jar-row">
+            <span class="field-label" style="margin:0;">Latest small win (<span id="home-win-count">0</span>)</span>
+            <button type="button" class="ghost-btn" id="home-open-play-btn">Open Play & Jar</button>
+          </div>
+          <p class="win-preview-text" id="home-win-preview">Save one small win inside Play whenever something goes well.</p>
         </section>
 
         <section class="card home-focus-card">
           <div class="home-focus-copy">
             <strong id="home-focus-title">Need Focus Mode?</strong>
-            <span id="home-focus-sub">Optional timer and distraction swatting.</span>
+            <span id="home-focus-sub">Optional timer and distraction guard.</span>
           </div>
           <div class="home-focus-btns">
             <button type="button" class="ghost-btn" id="home-quick-focus-btn">Start 25m</button>
             <button type="button" class="accent-pill-btn" id="home-open-focus-btn">Focus</button>
           </div>
         </section>
+      </div>
 
-        <section class="metrics">
-          <div class="metric">
-            <span class="metric-val" id="home-stat-streak">1d</span>
-            <span class="metric-lbl">Streak</span>
+      <!-- TAB 2: PLAY & JOURNAL -->
+      <div class="tab-panel hidden" id="panel-play" role="tabpanel" aria-labelledby="tab-play">
+        <section class="card play-card">
+          <div class="label-inline">
+            <span class="field-label">Active Toy</span>
+            <button type="button" class="accent-pill-btn" id="play-launch-toy-btn">Launch toy</button>
           </div>
-          <div class="metric-divider"></div>
-          <div class="metric">
-            <span class="metric-val" id="home-stat-bond">Lv 1</span>
-            <span class="metric-lbl">Bond</span>
+          <div class="segmented" role="group" aria-label="Active toy" id="play-toy-row">
+            <button type="button" data-toy="yarn">Yarn</button>
+            <button type="button" data-toy="butterfly">Butterfly</button>
+            <button type="button" data-toy="feather">Feather</button>
           </div>
-          <div class="metric-divider"></div>
-          <div class="metric">
-            <span class="metric-val" id="home-stat-focus">0m</span>
-            <span class="metric-lbl">Focused</span>
+          <span class="field-label" style="margin-top:8px;">Mini Games</span>
+          <div class="play-grid-2" role="group" aria-label="Mini games">
+            <button type="button" class="companion-act-btn" id="play-highfive-btn">High-five</button>
+            <button type="button" class="companion-act-btn" id="play-peekaboo-btn">Peekaboo</button>
+            <button type="button" class="companion-act-btn" id="play-bubbles-btn">Bubbles</button>
+            <button type="button" class="companion-act-btn" id="play-fight-btn">Playfight</button>
           </div>
+          <p class="home-feedback hidden" id="play-feedback" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="card win-jar-card">
+          <div class="win-jar-row">
+            <span class="field-label" style="margin:0;">Small win jar (<span id="win-count">0</span>)</span>
+            <div class="home-focus-btns">
+              <button type="button" class="ghost-btn" id="win-draw-btn">Draw</button>
+              <button type="button" class="ghost-btn" id="win-toggle-btn">Add</button>
+            </div>
+          </div>
+          <form class="win-form hidden" id="win-form">
+            <input id="win-input" class="text-input" type="text" maxlength="120" placeholder="One small win today..." />
+            <button type="submit" class="accent-pill-btn">Save</button>
+          </form>
+          <div class="win-list" id="win-list"></div>
+        </section>
+
+        <section class="card scrapbook-card">
+          <div class="label-inline">
+            <span class="field-label" style="margin:0;">Scrapbook (<span id="sticker-count">1</span>/8)</span>
+            <span class="hint-text">Earned forever, never lost</span>
+          </div>
+          <div class="sticker-grid" id="popup-sticker-grid"></div>
         </section>
       </div>
 
       <!-- TAB 2: FOCUS -->
-      <div class="tab-panel hidden" id="panel-focus">
+      <div class="tab-panel hidden" id="panel-focus" role="tabpanel" aria-labelledby="tab-focus">
         <!-- Idle Setup View -->
         <section class="card setup-card" id="idle-view">
           <div class="mini-hero">
@@ -163,9 +220,9 @@
               <input id="break-input" class="num-input" type="number" min="1" max="60" value="10" />
             </div>
             <div class="presets" aria-label="Quick presets">
-              <button type="button" class="preset-btn" data-dur="25" data-brk="5">25</button>
-              <button type="button" class="preset-btn active" data-dur="50" data-brk="10">50</button>
-              <button type="button" class="preset-btn" data-dur="90" data-brk="15">90</button>
+              <button type="button" class="preset-btn" data-dur="25" data-brk="5">25m</button>
+              <button type="button" class="preset-btn active" data-dur="50" data-brk="10">50m</button>
+              <button type="button" class="preset-btn" data-dur="90" data-brk="15">90m</button>
             </div>
           </div>
 
@@ -178,6 +235,17 @@
               <button type="button" data-level="chill">Chill</button>
               <button type="button" data-level="balanced" class="active">Balanced</button>
               <button type="button" data-level="strict">Strict</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-inline">
+              <label class="field-label">Focus style</label>
+              <span class="hint-text" id="intervention-hint">Playful classic paw swat</span>
+            </div>
+            <div class="segmented" role="group" aria-label="Focus intervention style" id="intervention-group">
+              <button type="button" data-style="gentle">Gentle Nudge</button>
+              <button type="button" data-style="swat" class="active">Classic Swat</button>
             </div>
           </div>
 
@@ -227,29 +295,6 @@
           </div>
         </section>
 
-        <!-- Compact Ambient Sound Strip -->
-        <section class="card sound-card">
-          <div class="sound-top">
-            <span class="sound-label">
-              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="2,6 5.5,6 9,3 9,13 5.5,10 2,10" /><path d="M11.6 5.4a3.8 3.8 0 0 1 0 5.2" /></svg>
-              <span>Ambient</span>
-            </span>
-            <select id="soundscape-select" class="compact-select" aria-label="Ambient soundscape">
-              <option value="off">Off</option>
-              <option value="rain">Rain</option>
-              <option value="brown">Brown</option>
-              <option value="breeze">Breeze</option>
-              <option value="fireplace">Fireplace</option>
-              <option value="night">Night</option>
-            </select>
-            <input id="sound-vol" type="range" min="0" max="1" step="0.05" value="0.35" class="vol-slider" aria-label="Ambient volume" />
-          </div>
-          <div class="sound-sub-row">
-            <span class="hint-text">Typing & more audio options live in Settings.</span>
-            <button type="button" id="open-sound-settings" class="link-btn">Customize</button>
-          </div>
-        </section>
-
         <!-- Compact Break Queue (only shown when tabs are parked) -->
         <section class="card queue-card hidden" id="queue-card">
           <div class="queue-head">
@@ -282,10 +327,10 @@
       </div>
 
       <!-- TAB 3: STYLE PICKER -->
-      <div class="tab-panel hidden" id="panel-companion">
+      <div class="tab-panel hidden" id="panel-companion" role="tabpanel" aria-labelledby="tab-companion">
         <section class="card companion-card">
           <div class="stage-box">
-            <div id="popup-cat-preview" class="stage-cat" aria-label="Selected cat preview"></div>
+            <div id="popup-cat-preview" class="stage-cat" aria-hidden="true"></div>
             <div class="stage-meta">
               <strong id="stage-cat-title">Calico, Female</strong>
               <span id="popup-cat-vibe">Balanced and studious. Daisy pin and soft ribbon bow.</span>
@@ -293,8 +338,8 @@
           </div>
 
           <div class="field">
-            <label class="field-label">Breed</label>
-            <div class="pill-grid pill-grid-3" id="popup-breed-row">
+            <span class="field-label">Breed</span>
+            <div class="pill-grid pill-grid-3" role="group" aria-label="Cat breed" id="popup-breed-row">
               <button type="button" data-breed="calico">Calico</button>
               <button type="button" data-breed="persian">Persian</button>
               <button type="button" data-breed="deshi">Deshi</button>
@@ -304,8 +349,8 @@
           </div>
 
           <div class="field">
-            <label class="field-label">Persona</label>
-            <div class="segmented" id="popup-persona-row">
+            <span class="field-label">Persona</span>
+            <div class="segmented" role="group" aria-label="Cat persona" id="popup-persona-row">
               <button type="button" data-persona="female">Female</button>
               <button type="button" data-persona="male">Male</button>
               <button type="button" data-persona="classic">Classic</button>
@@ -321,20 +366,40 @@
           </div>
 
           <div class="field">
-            <label class="field-label">Language</label>
-            <div class="segmented" id="popup-lang-row">
+            <span class="field-label">Language</span>
+            <div class="segmented" role="group" aria-label="Companion language" id="popup-lang-row">
               <button type="button" data-lang="en">English</button>
               <button type="button" data-lang="banglish">Banglish</button>
-              <button type="button" data-lang="bn">বাংলা</button>
+              <button type="button" data-lang="bn">Bangla</button>
             </div>
           </div>
 
           <div class="field">
+            <span class="field-label">Play Toy</span>
+            <div class="segmented" role="group" aria-label="Active toy" id="popup-toy-row">
+              <button type="button" data-toy="yarn">Yarn</button>
+              <button type="button" data-toy="butterfly">Butterfly</button>
+              <button type="button" data-toy="feather">Feather</button>
+            </div>
+          </div>
+
+          <div class="field toggle-pair" style="margin-bottom:4px;">
+            <label class="switch-label" style="font-size:11px;color:var(--ink);">
+              <input type="checkbox" id="popup-partner-toggle" />
+              <span>Show partner cat</span>
+            </label>
+            <label class="switch-label" style="font-size:11px;color:var(--ink);">
+              <input type="checkbox" id="popup-room-toggle" />
+              <span>Show mini room</span>
+            </label>
+          </div>
+
+          <div class="field" style="margin-bottom:0;">
             <div class="label-inline">
-              <label class="field-label">Accessory</label>
+              <span class="field-label">Accessory</span>
               <button type="button" id="open-wardrobe-link" class="link-btn">Full wardrobe</button>
             </div>
-            <div class="pill-grid pill-grid-3" id="popup-acc-row"></div>
+            <div class="pill-grid pill-grid-3" role="group" aria-label="Accessory" id="popup-acc-row"></div>
           </div>
         </section>
       </div>
@@ -342,13 +407,21 @@
       <!-- Minimal Footer -->
       <footer class="footer">
         <div class="footer-toggles">
-          <label class="switch-label">
+          <label class="switch-label" title="Sound effects">
             <input type="checkbox" id="sound-toggle" />
             <span>SFX</span>
           </label>
-          <label class="switch-label">
+          <label class="switch-label" title="Mute all audio">
+            <input type="checkbox" id="quiet-toggle" />
+            <span>Quiet</span>
+          </label>
+          <label class="switch-label" title="Focus Lens dimming">
             <input type="checkbox" id="lens-toggle" />
-            <span>Focus lens</span>
+            <span>Lens</span>
+          </label>
+          <label class="switch-label" title="Show mini room backdrop on web pages">
+            <input type="checkbox" id="room-toggle" />
+            <span>Room</span>
           </label>
         </div>
         <span class="engine-pill" id="ai-pill">

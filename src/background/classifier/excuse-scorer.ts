@@ -1,3 +1,5 @@
+import { keywordMatches, phraseWordsMatch } from '../../shared/format';
+
 const LOW_EFFORT_EXCUSES = [
   'bored',
   'just scrolling',
@@ -52,18 +54,7 @@ export interface ExcuseEvaluation {
 }
 
 export function goalConfirmationMatches(typedGoal: string | undefined, activeGoal: string): boolean {
-  const cleanActive = activeGoal.trim().toLowerCase();
-  const cleanTyped = (typedGoal ?? '').trim().toLowerCase();
-  if (!cleanActive) {
-    return cleanTyped === 'focus' || cleanTyped.length >= 4;
-  }
-  if (cleanTyped === cleanActive) return true;
-
-  // Accept if the user typed at least 70% of the meaningful words from their study goal
-  const activeWords = cleanActive.split(/\s+/).filter((w) => w.length >= 3);
-  if (activeWords.length === 0) return cleanTyped.length >= 3;
-  const matched = activeWords.filter((w) => cleanTyped.includes(w)).length;
-  return matched / activeWords.length >= 0.7;
+  return phraseWordsMatch(typedGoal, activeGoal, true);
 }
 
 export function evaluateExcuseLocally(
@@ -92,8 +83,8 @@ export function evaluateExcuseLocally(
     };
   }
 
-  const lowHit = LOW_EFFORT_EXCUSES.some((p) => clean === p || clean.includes(p));
-  const legitHit = LEGITIMATE_EXCUSES.some((p) => clean.includes(p));
+  const lowHit = LOW_EFFORT_EXCUSES.some((p) => clean === p || keywordMatches(clean, p));
+  const legitHit = LEGITIMATE_EXCUSES.some((p) => keywordMatches(clean, p));
 
   if (lowHit && !legitHit) {
     return {
@@ -104,10 +95,11 @@ export function evaluateExcuseLocally(
   }
 
   if (legitHit) {
+    const grantedMinutes = Math.max(1, Math.min(5, defaultMinutes));
     return {
       approved: true,
-      grantedMinutes: Math.max(1, Math.min(5, defaultMinutes)),
-      reply: `Fair enough. You have ${defaultMinutes} min.`
+      grantedMinutes,
+      reply: `Fair enough. You have ${grantedMinutes} min.`
     };
   }
 

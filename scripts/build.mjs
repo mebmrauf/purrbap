@@ -54,7 +54,9 @@ async function run() {
     },
     resolve: {
       alias: {
-        '@shared': resolve(root, 'src/shared')
+        '@shared': resolve(root, 'src/shared'),
+        // Use CPU-only WASM backend (saves ~10 MB vs WebGPU/JSEP bundle)
+        'onnxruntime-web': resolve(root, 'node_modules/onnxruntime-web/dist/ort.wasm.bundle.min.mjs')
       }
     }
   });
@@ -97,16 +99,48 @@ async function run() {
     },
     resolve: {
       alias: {
-        '@shared': resolve(root, 'src/shared')
+        '@shared': resolve(root, 'src/shared'),
+        // Use CPU-only WASM backend (saves ~10 MB vs WebGPU/JSEP bundle)
+        'onnxruntime-web': resolve(root, 'node_modules/onnxruntime-web/dist/ort.wasm.bundle.min.mjs')
       }
     }
   });
 
-  // 3. Copy manifest.json
+  // 3. Copy CPU-only ONNX WASM runtime (11 MB vs 21 MB JSEP bundle) for opt-in local AI
+  const wasmOut = resolve(dist, 'assets/wasm');
+  mkdirSync(wasmOut, { recursive: true });
+  const ortDist = resolve(root, 'node_modules/onnxruntime-web/dist');
+  for (const file of ['ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.mjs']) {
+    const src = resolve(ortDist, file);
+    if (existsSync(src)) cpSync(src, resolve(wasmOut, file));
+  }
+
+  // 4. Copy manifest.json
   cpSync(resolve(root, 'manifest.json'), resolve(dist, 'manifest.json'));
 
-  const totalKb = (dirSizeBytes(dist) / 1024).toFixed(1);
-  console.log(`PurrBap built to dist/ (${totalKb} KB total before model opt-in download)`);
+  const totalBytes = dirSizeBytes(dist);
+  const contentJsBytes = existsSync(resolve(dist, 'content/index.js'))
+    ? statSync(resolve(dist, 'content/index.js')).size
+    : 0;
+  const swJsBytes = existsSync(resolve(dist, 'background/service-worker.js'))
+    ? statSync(resolve(dist, 'background/service-worker.js')).size
+    : 0;
+
+  const totalMb = (totalBytes / (1024 * 1024)).toFixed(2);
+  const contentKb = (contentJsBytes / 1024).toFixed(1);
+  const swKb = (swJsBytes / 1024).toFixed(1);
+  console.log(`PurrBap built to dist/ (${totalMb} MB total | content: ${contentKb} KB | sw: ${swKb} KB)`);
+
+  // Enforce simple size budgets to catch accidental bloat
+  if (contentJsBytes > 160 * 1024) {
+    console.warn(`WARNING: content/index.js exceeds 160 KB budget (${contentKb} KB)`);
+  }
+  if (swJsBytes > 120 * 1024) {
+    console.warn(`WARNING: background/service-worker.js exceeds 120 KB budget (${swKb} KB)`);
+  }
+  if (totalBytes > 15 * 1024 * 1024) {
+    console.warn(`WARNING: dist/ exceeds 15 MB budget (${totalMb} MB)`);
+  }
 }
 
 run().catch((err) => {

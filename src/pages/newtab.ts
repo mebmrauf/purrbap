@@ -1,19 +1,20 @@
-import { playKeyTap, playPurr, unlockAudio } from '../content/sound';
+import { playKeyTap, playPurr, setSfxVolume, unlockAudio } from '../content/sound';
 import { buildCatSvg } from '../shared/cat-profiles';
 import { getDayGreeting, pickCompanionLine } from '../shared/companion';
+import { SEARCH_ENGINE_URLS } from '../shared/constants';
 import { computeGaze } from '../shared/eye-geometry';
-import type { CompanionLang, PurrBapSnapshot, RuntimeRequest, TypingSoundStyle } from '../shared/types';
+import { formatClock } from '../shared/format';
+import { ROOM_THEMES, ROOM_THEME_LIST, buildRoomDioramaSvg } from '../shared/room-themes';
+import { getStickerStatuses } from '../shared/stickers';
+import type { CompanionLang, PurrBapSnapshot, RoomProp, RoomTheme, RuntimeRequest, SearchEngine, TypingSoundStyle } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
 }
 
-function formatClock(ms: number): string {
-  const sec = Math.max(0, Math.ceil(ms / 1000));
-  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
-}
-
 const catStage = document.getElementById('nt-cat-stage')!;
+const roomBackdrop = document.getElementById('nt-room-backdrop')!;
+const themePills = document.getElementById('nt-theme-pills')!;
 const keyPop = document.getElementById('nt-key-pop')!;
 const catWrap = document.getElementById('nt-cat')!;
 const timerEl = document.getElementById('nt-timer')!;
@@ -27,6 +28,7 @@ const openSettingsBtn = document.getElementById('nt-open-settings')!;
 
 let soundEnabled = true;
 let typingSound: TypingSoundStyle = 'thock';
+let searchEngine: SearchEngine = 'duckduckgo';
 let catName = '';
 let companionLang: CompanionLang = 'en';
 let typingTimer: number | null = null;
@@ -49,13 +51,54 @@ function updateClock(): void {
   timerEl.textContent = `${label}: ${formatClock(remaining)}`;
 }
 
+function applyRoomTheme(themeId: RoomTheme, props: RoomProp[]): void {
+  const t = ROOM_THEMES[themeId] ?? ROOM_THEMES.study;
+  document.body.style.background = `radial-gradient(circle at 50% 30%, ${t.bgTop}, ${t.bgBottom})`;
+  document.documentElement.style.setProperty('--ink', t.ink);
+  document.documentElement.style.setProperty('--muted', t.muted);
+  document.documentElement.style.setProperty('--surface', t.surface);
+  document.documentElement.style.setProperty('--line', t.line);
+  document.documentElement.style.setProperty('--accent', t.accent);
+  document.documentElement.style.setProperty('--accent-hover', t.accent);
+  roomBackdrop.innerHTML = buildRoomDioramaSvg(themeId, props);
+  themePills.innerHTML = '';
+  for (const id of ROOM_THEME_LIST) {
+    const prof = ROOM_THEMES[id];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `theme-pill${id === themeId ? ' active' : ''}`;
+    btn.setAttribute('aria-pressed', String(id === themeId));
+    btn.textContent = prof.name;
+    btn.addEventListener('click', async () => {
+      if (!snapshot) return;
+      snapshot.settings.roomTheme = id;
+      applyRoomTheme(id, snapshot.settings.roomProps ?? props);
+      await send({ type: 'UPDATE_SETTINGS', patch: { roomTheme: id } });
+    });
+    themePills.appendChild(btn);
+  }
+}
+
 async function load(): Promise<void> {
-  snapshot = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
+  try {
+    snapshot = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
+  } catch {
+    goalEl.textContent = 'Could not load companion state. Reload the tab to retry.';
+    return;
+  }
+  if (!snapshot) return;
   const { session, settings, stats, habit } = snapshot;
-  soundEnabled = settings.soundEnabled;
+  soundEnabled = settings.soundEnabled && !settings.quietMode;
+  setSfxVolume(settings.sfxVolume ?? 0.85);
   typingSound = settings.typingSound;
+  searchEngine = settings.searchEngine ?? 'duckduckgo';
   catName = settings.catName;
   companionLang = settings.companionLang;
+  applyRoomTheme(settings.roomTheme ?? 'study', settings.roomProps ?? ['window', 'plant', 'lamp', 'rug']);
+
+  catWrap.setAttribute('role', 'button');
+  catWrap.setAttribute('tabindex', '0');
+  catWrap.setAttribute('aria-label', `${catName || 'PurrBap'} companion cat. Press Enter for cheer.`);
 
   catWrap.innerHTML = buildCatSvg(settings.catBreed, settings.catPersona, {
     width: 220,
@@ -71,7 +114,9 @@ async function load(): Promise<void> {
         ? 'Break time. Stretch and hydrate.'
         : `${getDayGreeting(companionLang)}${catName ? ` (${catName})` : ''}`;
 
-  statsEl.textContent = `${stats.tabsBapped} tabs bapped today | ${stats.focusMinutes}m focused`;
+  const stickers = getStickerStatuses(habit, stats);
+  const earnedCount = stickers.filter((s) => s.earned).length;
+  statsEl.textContent = `${stats.tabsBapped} tabs bapped today | ${stats.focusMinutes}m focused | ${earnedCount}/${stickers.length} stickers`;
 
   if (habit.parkedTabs.length === 0) {
     queueWrap.classList.add('hidden');
@@ -193,9 +238,9 @@ const handleMove = (e: MouseEvent) => {
 window.addEventListener('mousemove', handleMove, { passive: true });
 document.addEventListener('pointermove', handleMove, { passive: true });
 
-window.addEventListener('pointerdown', unlockAudio, { passive: true, once: true });
+window.addEventListener('pointerdown', () => unlockAudio(soundEnabled), { passive: true, once: true });
 window.addEventListener('keydown', (e) => {
-  unlockAudio();
+  if (soundEnabled) unlockAudio(true);
   catWrap.dataset.typing = 'true';
   playKeyTap(soundEnabled, typingSound);
   const jitter = Math.round((Math.random() - 0.5) * 34);
@@ -212,6 +257,12 @@ window.addEventListener('keydown', (e) => {
 
 catWrap.addEventListener('click', () => {
   showToast(pickCompanionLine('cheers', companionLang, catName));
+});
+catWrap.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    showToast(pickCompanionLine('cheers', companionLang, catName));
+  }
 });
 
 function scheduleBlink(): void {
@@ -236,7 +287,8 @@ searchForm.addEventListener('submit', (e) => {
   } else if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(q) && !q.includes(' ')) {
     window.location.href = `https://${q}`;
   } else {
-    window.location.href = `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+    const base = SEARCH_ENGINE_URLS[searchEngine]?.url ?? SEARCH_ENGINE_URLS.duckduckgo.url;
+    window.location.href = `${base}${encodeURIComponent(q)}`;
   }
 });
 
@@ -244,5 +296,7 @@ openSettingsBtn.addEventListener('click', () => {
   chrome.runtime.openOptionsPage();
 });
 
+// Render default room immediately before async snapshot hydration
+applyRoomTheme('study', ['window', 'plant', 'lamp', 'rug']);
 load();
 window.setInterval(updateClock, 1000);

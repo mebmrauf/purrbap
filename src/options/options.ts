@@ -1,23 +1,29 @@
 import { playKeyTap } from '../content/sound';
 import { BREED_LIST, CAT_BREEDS, CAT_PERSONAS, PERSONA_LIST, buildCatSvg } from '../shared/cat-profiles';
-import { getBondInfo } from '../shared/companion';
+import { buildWhiskerLetter, getBondInfo } from '../shared/companion';
 import { ACCESSORY_COSTS } from '../shared/constants';
+import { escapeHtml } from '../shared/format';
 import { normalizeHost } from '../shared/hash';
-import type { CatAccessory, CatBreed, CatPersona, CompanionLang, HabitData, PurrBapSnapshot, RuntimeRequest, Settings, SoundscapeType, TypingSoundStyle } from '../shared/types';
+import { ROOM_PROPS, ROOM_PROP_LIST, ROOM_THEMES, ROOM_THEME_LIST, buildRoomDioramaSvg } from '../shared/room-themes';
+import { buildStickerSvg, getStickerStatuses } from '../shared/stickers';
+import type { CatAccessory, CatBreed, CatPersona, CompanionLang, HabitData, InterventionStyle, PurrBapSnapshot, RoomProp, RoomTheme, RuntimeRequest, SearchEngine, Settings, SoundscapeType, TypingSoundStyle } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
 }
 
 const savedPill = document.getElementById('saved-pill')!;
-const saveInlineMsg = document.getElementById('save-inline-msg')!;
 const toastEl = document.getElementById('toast')!;
 const allowHosts = document.getElementById('allow-hosts') as HTMLTextAreaElement;
 const blockHosts = document.getElementById('block-hosts') as HTMLTextAreaElement;
 const defaultDuration = document.getElementById('default-duration') as HTMLInputElement;
 const defaultBreak = document.getElementById('default-break') as HTMLInputElement;
 const excuseMinutes = document.getElementById('excuse-minutes') as HTMLInputElement;
+const searchEngineSelect = document.getElementById('search-engine-select') as HTMLSelectElement;
+const interventionStyleSelect = document.getElementById('intervention-style-select') as HTMLSelectElement;
 const soundEnabled = document.getElementById('sound-enabled') as HTMLInputElement;
+const quietMode = document.getElementById('quiet-mode') as HTMLInputElement;
+const sfxVol = document.getElementById('sfx-vol') as HTMLInputElement;
 const typingSoundSelect = document.getElementById('typing-sound-select') as HTMLSelectElement;
 const previewTypingBtn = document.getElementById('preview-typing-btn')!;
 const soundscapeSelect = document.getElementById('soundscape-select') as HTMLSelectElement;
@@ -25,6 +31,8 @@ const soundscapeVol = document.getElementById('soundscape-vol') as HTMLInputElem
 const respectPinned = document.getElementById('respect-pinned') as HTMLInputElement;
 const showIdle = document.getElementById('show-idle') as HTMLInputElement;
 const wellnessNudges = document.getElementById('wellness-nudges') as HTMLInputElement;
+const partnerCat = document.getElementById('partner-cat') as HTMLInputElement;
+const roamingCat = document.getElementById('roaming-cat') as HTMLInputElement;
 const autoPauseBlur = document.getElementById('auto-pause-blur') as HTMLInputElement;
 const catNameInput = document.getElementById('cat-name-input') as HTMLInputElement;
 const companionLangSelect = document.getElementById('companion-lang-select') as HTMLSelectElement;
@@ -49,15 +57,26 @@ const testResult = document.getElementById('test-result')!;
 const personaPicker = document.getElementById('persona-picker')!;
 const breedPicker = document.getElementById('breed-picker')!;
 const wardrobePicker = document.getElementById('wardrobe-picker')!;
+const roomPreviewBox = document.getElementById('room-preview-box')!;
+const roomThemePicker = document.getElementById('room-theme-picker')!;
+const roomPropsPicker = document.getElementById('room-props-picker')!;
+const showRoomOnPages = document.getElementById('show-room-on-pages') as HTMLInputElement;
 const optionsTreats = document.getElementById('options-treats')!;
+const optionsStickerCount = document.getElementById('options-sticker-count')!;
+const optionsStickerGrid = document.getElementById('options-sticker-grid')!;
 const wardrobeMsg = document.getElementById('wardrobe-msg')!;
 const nanoStatusText = document.getElementById('nano-status-text')!;
 const geminiNanoToggle = document.getElementById('gemini-nano-toggle') as HTMLInputElement;
 const focusLensToggle = document.getElementById('focus-lens-toggle') as HTMLInputElement;
 const driftHeatmap = document.getElementById('drift-heatmap')!;
 const heatmapInsight = document.getElementById('heatmap-insight')!;
+const whiskerLetterText = document.getElementById('whisker-letter-text')!;
+const askGiftBtn = document.getElementById('ask-gift-btn')!;
 const openFocusTabBtn = document.getElementById('open-focus-tab-btn')!;
 const copyFocusTabBtn = document.getElementById('copy-focus-tab-btn')!;
+const exportBackupBtn = document.getElementById('export-backup-btn')!;
+const importBackupBtn = document.getElementById('import-backup-btn')!;
+const importBackupFile = document.getElementById('import-backup-file') as HTMLInputElement;
 const focusTabMsg = document.getElementById('focus-tab-msg')!;
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -69,6 +88,52 @@ let pollTimer: number | null = null;
 
 const CHECK_ICON = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3.5 8.5 6.5 11.5 12.5 5"/></svg>`;
 const LOCK_ICON = `<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7" width="9" height="6.5" rx="1.6"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`;
+
+function renderRoomStudio(settings: Settings): void {
+  const theme = settings.roomTheme ?? 'study';
+  const props = settings.roomProps ?? ['window', 'plant', 'lamp', 'rug'];
+  const prof = ROOM_THEMES[theme] ?? ROOM_THEMES.study;
+  roomPreviewBox.style.background = `radial-gradient(circle at 50% 35%, ${prof.bgTop}, ${prof.bgBottom})`;
+  roomPreviewBox.innerHTML = buildRoomDioramaSvg(theme, props);
+
+  roomThemePicker.innerHTML = ROOM_THEME_LIST.map((id) => {
+    const t = ROOM_THEMES[id];
+    const active = id === theme;
+    return `<button type="button" class="room-theme-btn${active ? ' active' : ''}" aria-pressed="${active}" data-room-theme="${id}">
+      <span class="room-swatch" style="background:${t.wallColor};border-color:${t.accent};"></span>
+      <span>${escapeHtml(t.name)}</span>
+    </button>`;
+  }).join('');
+
+  roomThemePicker.querySelectorAll('button').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!currentSettings) return;
+      const nextTheme = (btn as HTMLButtonElement).dataset.roomTheme as RoomTheme;
+      currentSettings.roomTheme = nextTheme;
+      renderRoomStudio(currentSettings);
+      await patchSettings({ roomTheme: nextTheme }, `Room theme: ${ROOM_THEMES[nextTheme].name}`);
+    });
+  });
+
+  roomPropsPicker.innerHTML = ROOM_PROP_LIST.map((id) => {
+    const checked = props.includes(id) ? ' checked' : '';
+    return `<label class="toggle"><input type="checkbox" data-room-prop="${id}"${checked}/><span>${escapeHtml(ROOM_PROPS[id].label)}</span></label>`;
+  }).join('');
+
+  roomPropsPicker.querySelectorAll('input[type="checkbox"]').forEach((input) => {
+    input.addEventListener('change', async () => {
+      if (!currentSettings) return;
+      const propId = (input as HTMLInputElement).dataset.roomProp as RoomProp;
+      const nextSet = new Set<RoomProp>(currentSettings.roomProps ?? ['window', 'plant', 'lamp', 'rug']);
+      if ((input as HTMLInputElement).checked) nextSet.add(propId);
+      else nextSet.delete(propId);
+      const nextProps = Array.from(nextSet);
+      currentSettings.roomProps = nextProps;
+      renderRoomStudio(currentSettings);
+      await patchSettings({ roomProps: nextProps }, 'Room props updated');
+    });
+  });
+}
 
 function renderWardrobe(settings: Settings, habit: HabitData): void {
   const bond = getBondInfo(habit.bondXp);
@@ -136,12 +201,17 @@ function renderHeatmap(habit: HabitData): void {
     heatmapInsight.textContent = `Peak distraction window: ${DAY_LABELS[peakDay]} around ${hourStr} (${maxVal} drifts).`;
   }
 
-  driftHeatmap.innerHTML = DAY_LABELS.map((label, d) => {
+  const headerRow = `<div class="heatmap-row" aria-hidden="true"><span class="heatmap-lbl"></span>${Array.from(
+    { length: 24 },
+    (_, h) => `<span class="heatmap-hour">${h % 3 === 0 ? String(h).padStart(2, '0') : ''}</span>`
+  ).join('')}</div>`;
+  driftHeatmap.innerHTML = headerRow + DAY_LABELS.map((label, d) => {
     const cells = Array.from({ length: 24 }, (_, h) => {
-      const v = habit.hourlyDrifts[d]?.[h] ?? 0;
+      const v = Number(habit.hourlyDrifts[d]?.[h] ?? 0) || 0;
       const ratio = maxVal > 0 ? v / maxVal : 0;
       const lvl = v === 0 ? '' : ratio > 0.75 ? ' l4' : ratio > 0.5 ? ' l3' : ratio > 0.25 ? ' l2' : ' l1';
-      return `<div class="heat-cell${lvl}" title="${label} ${String(h).padStart(2, '0')}:00 - ${v} drifts"></div>`;
+      const tip = `${label} ${String(h).padStart(2, '0')}:00 - ${v} drifts`;
+      return `<div class="heat-cell${lvl}" role="img" aria-label="${escapeHtml(tip)}" title="${escapeHtml(tip)}"></div>`;
     }).join('');
     return `<div class="heatmap-row"><span class="heatmap-lbl">${label}</span>${cells}</div>`;
   }).join('');
@@ -218,24 +288,36 @@ if (typeof navMem === 'number' && navMem <= 2) {
 
 let toastTimer: number | null = null;
 let savedBtnTimer: number | null = null;
+let formDirty = false;
 
-function flashSaved(message = 'Settings saved', isError = false): void {
-  savedPill.textContent = isError ? 'Save failed' : 'Saved';
-  savedPill.classList.toggle('err', isError);
-  savedPill.classList.remove('hidden');
+function markFormDirty(dirty: boolean): void {
+  formDirty = dirty;
+  saveBtn.classList.toggle('is-dirty', dirty);
+  if (dirty) {
+    saveBtn.classList.remove('is-saved');
+    saveBtn.textContent = 'Save changes';
+  } else if (!saveBtn.classList.contains('is-saved')) {
+    saveBtn.textContent = 'Save settings';
+  }
+}
 
-  saveInlineMsg.textContent = message;
-  saveInlineMsg.className = `save-inline-msg ${isError ? 'err' : 'ok'}`;
+function flashSaved(message = 'Updated', isError = false): void {
+  if (isError) {
+    savedPill.textContent = 'Save failed';
+    savedPill.classList.add('err');
+    savedPill.classList.remove('hidden');
+  } else {
+    savedPill.classList.add('hidden');
+  }
 
   toastEl.textContent = message;
   toastEl.className = `toast ${isError ? 'err' : 'ok'}`;
 
   if (toastTimer !== null) clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
-    savedPill.classList.add('hidden');
     toastEl.classList.add('hidden');
-    saveInlineMsg.textContent = '';
-  }, 2400);
+    if (!isError) savedPill.classList.add('hidden');
+  }, isError ? 3400 : 1900);
 }
 
 async function patchSettings(patch: Partial<Settings>, message = 'Settings saved'): Promise<boolean> {
@@ -315,14 +397,6 @@ function renderAi(settings: Settings): void {
   }
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 function renderStats(snap: PurrBapSnapshot): void {
   const entries = Object.entries(snap.stats.bapsByHost).sort((a, b) => b[1] - a[1]);
   if (entries.length === 0) {
@@ -330,12 +404,18 @@ function renderStats(snap: PurrBapSnapshot): void {
     return;
   }
   topHosts.innerHTML = `<div class="host-list">${entries
-    .map(([host, count]) => `<div class="host-item"><span>${escapeHtml(host)}</span><strong>${count}</strong></div>`)
+    .map(([host, count]) => `<div class="host-item"><span>${escapeHtml(host)}</span><strong>${Number(count) || 0}</strong></div>`)
     .join('')}</div>`;
 }
 
 async function loadAll(): Promise<void> {
-  const snap = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
+  let snap: PurrBapSnapshot;
+  try {
+    snap = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
+  } catch {
+    flashSaved('Could not load settings. Reload this page to retry.', true);
+    return;
+  }
   currentSettings = snap.settings;
   currentHabit = snap.habit;
   allowHosts.value = snap.settings.customAllowHosts.join('\n');
@@ -343,26 +423,54 @@ async function loadAll(): Promise<void> {
   defaultDuration.value = String(snap.settings.defaultDurationMinutes);
   defaultBreak.value = String(snap.settings.defaultBreakMinutes);
   excuseMinutes.value = String(snap.settings.excusePassMinutes);
+  searchEngineSelect.value = snap.settings.searchEngine ?? 'duckduckgo';
+  interventionStyleSelect.value = snap.settings.interventionStyle ?? 'swat';
   soundEnabled.checked = snap.settings.soundEnabled;
+  quietMode.checked = Boolean(snap.settings.quietMode);
+  sfxVol.value = String(snap.settings.sfxVolume ?? 0.85);
   typingSoundSelect.value = snap.settings.typingSound;
   soundscapeSelect.value = snap.settings.soundscape;
   soundscapeVol.value = String(snap.settings.soundscapeVolume);
   respectPinned.checked = snap.settings.respectPinnedTabs;
   showIdle.checked = snap.settings.showWhenIdle;
   wellnessNudges.checked = snap.settings.wellnessNudgesEnabled;
+  partnerCat.checked = snap.settings.partnerCatEnabled;
+  roamingCat.checked = snap.settings.roamingEnabled;
+  showRoomOnPages.checked = snap.settings.showRoomOnPages !== false;
   autoPauseBlur.checked = snap.settings.autoPauseOnBlur;
   catNameInput.value = snap.settings.catName;
   companionLangSelect.value = snap.settings.companionLang;
   geminiNanoToggle.checked = snap.settings.geminiNanoEnabled;
   focusLensToggle.checked = snap.settings.focusLensEnabled;
   nanoStatusText.textContent = snap.geminiNanoAvailable
-    ? 'Built-in browser AI (Gemini Nano) is available on this device.'
-    : 'Gemini Nano is not available on this browser or device. Using fast local heuristics and optional fallback model.';
+    ? 'Built-in browser AI is available on this device.'
+    : 'Built-in browser AI is not available on this browser or device. Using fast local heuristics and optional fallback model.';
   renderCatStudio(snap.settings);
   renderWardrobe(snap.settings, snap.habit);
+  renderRoomStudio(snap.settings);
   renderAi(snap.settings);
   renderStats(snap);
   renderHeatmap(snap.habit);
+  const stickerStatuses = getStickerStatuses(snap.habit, snap.stats);
+  optionsStickerCount.textContent = `${stickerStatuses.filter((s) => s.earned).length} / ${stickerStatuses.length} earned`;
+  optionsStickerGrid.innerHTML = stickerStatuses
+    .map(
+      (s) => `
+      <div class="options-sticker-card${s.earned ? ' earned' : ' locked'}">
+        ${buildStickerSvg(s.id, s.earned)}
+        <div class="options-sticker-copy">
+          <strong>${escapeHtml(s.title)}</strong>
+          <span>${escapeHtml(s.earned ? 'Earned' : s.desc)}</span>
+        </div>
+      </div>`
+    )
+    .join('');
+  whiskerLetterText.textContent = buildWhiskerLetter(
+    snap.habit,
+    snap.stats,
+    snap.settings.catName,
+    snap.settings.companionLang
+  );
 }
 
 function collectFormPatch(): Partial<Settings> {
@@ -395,11 +503,15 @@ function collectFormPatch(): Partial<Settings> {
     defaultDurationMinutes: duration,
     defaultBreakMinutes: brk,
     excusePassMinutes: excuse,
+    searchEngine: (searchEngineSelect.value as SearchEngine) || 'duckduckgo',
+    interventionStyle: (interventionStyleSelect.value as InterventionStyle) || 'swat',
     soundEnabled: soundEnabled.checked,
     typingSound: (typingSoundSelect.value as TypingSoundStyle) || 'thock',
     respectPinnedTabs: respectPinned.checked,
     showWhenIdle: showIdle.checked,
     wellnessNudgesEnabled: wellnessNudges.checked,
+    partnerCatEnabled: partnerCat.checked,
+    roamingEnabled: roamingCat.checked,
     autoPauseOnBlur: autoPauseBlur.checked,
     catName: catNameInput.value.trim().slice(0, 24),
     companionLang: (companionLangSelect.value as CompanionLang) || 'en',
@@ -408,16 +520,21 @@ function collectFormPatch(): Partial<Settings> {
   };
 }
 
+for (const field of [allowHosts, blockHosts, defaultDuration, defaultBreak, excuseMinutes]) {
+  field.addEventListener('input', () => markFormDirty(true));
+}
+
 saveBtn.addEventListener('click', async () => {
-  const ok = await patchSettings(collectFormPatch(), 'All settings saved');
+  const ok = await patchSettings(collectFormPatch(), 'Settings saved');
   if (!ok) return;
-  saveBtn.textContent = 'Saved!';
+  markFormDirty(false);
+  saveBtn.textContent = 'Saved';
   saveBtn.classList.add('is-saved');
   if (savedBtnTimer !== null) clearTimeout(savedBtnTimer);
   savedBtnTimer = window.setTimeout(() => {
-    saveBtn.textContent = 'Save settings';
+    if (!formDirty) saveBtn.textContent = 'Save settings';
     saveBtn.classList.remove('is-saved');
-  }, 1800);
+  }, 1500);
 });
 
 // Auto-save every toggle, select, and cat-name edit immediately for consistent UX
@@ -427,6 +544,16 @@ catNameInput.addEventListener('change', () => {
 companionLangSelect.addEventListener('change', () => {
   void patchSettings({ companionLang: (companionLangSelect.value as CompanionLang) || 'en' }, 'Language updated');
 });
+searchEngineSelect.addEventListener('change', () => {
+  void patchSettings({ searchEngine: (searchEngineSelect.value as SearchEngine) || 'duckduckgo' }, 'Search engine updated');
+});
+interventionStyleSelect.addEventListener('change', () => {
+  const style = (interventionStyleSelect.value as InterventionStyle) || 'swat';
+  void patchSettings(
+    { interventionStyle: style },
+    style === 'gentle' ? 'Focus style set to Gentle Nudge' : 'Focus style set to Classic Swat'
+  );
+});
 geminiNanoToggle.addEventListener('change', () => {
   void patchSettings({ geminiNanoEnabled: geminiNanoToggle.checked }, 'Built-in AI setting saved');
 });
@@ -435,6 +562,12 @@ focusLensToggle.addEventListener('change', () => {
 });
 soundEnabled.addEventListener('change', () => {
   void patchSettings({ soundEnabled: soundEnabled.checked }, 'Sound setting saved');
+});
+quietMode.addEventListener('change', () => {
+  void patchSettings({ quietMode: quietMode.checked }, quietMode.checked ? 'Quiet mode enabled' : 'Quiet mode disabled');
+});
+sfxVol.addEventListener('input', () => {
+  void send({ type: 'UPDATE_SETTINGS', patch: { sfxVolume: Number(sfxVol.value) } });
 });
 typingSoundSelect.addEventListener('change', () => {
   const style = (typingSoundSelect.value as TypingSoundStyle) || 'thock';
@@ -482,6 +615,15 @@ showIdle.addEventListener('change', () => {
 });
 wellnessNudges.addEventListener('change', () => {
   void patchSettings({ wellnessNudgesEnabled: wellnessNudges.checked }, 'Wellness reminders updated');
+});
+partnerCat.addEventListener('change', () => {
+  void patchSettings({ partnerCatEnabled: partnerCat.checked }, 'Partner cat updated');
+});
+roamingCat.addEventListener('change', () => {
+  void patchSettings({ roamingEnabled: roamingCat.checked }, 'Roaming motion updated');
+});
+showRoomOnPages.addEventListener('change', () => {
+  void patchSettings({ showRoomOnPages: showRoomOnPages.checked }, showRoomOnPages.checked ? 'Mini room shown on web pages' : 'Mini room hidden on web pages');
 });
 autoPauseBlur.addEventListener('change', () => {
   void patchSettings({ autoPauseOnBlur: autoPauseBlur.checked }, 'Auto-pause updated');
@@ -590,6 +732,12 @@ testAiBtn.addEventListener('click', async () => {
   testResult.textContent = `${verdict} (study ${r.studySimilarity.toFixed(2)}, noise ${r.distractionSimilarity.toFixed(2)}, ${r.latencyMs} ms)`;
 });
 
+askGiftBtn.addEventListener('click', async () => {
+  const res = await send<{ ok: boolean; text?: string }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'gift' });
+  if (res?.text) flashSaved(res.text);
+  await loadAll();
+});
+
 openFocusTabBtn.addEventListener('click', () => {
   chrome.tabs.create({ url: chrome.runtime.getURL('pages/newtab.html') });
 });
@@ -601,6 +749,48 @@ copyFocusTabBtn.addEventListener('click', async () => {
     focusTabMsg.textContent = 'Copied to clipboard.';
   } catch {
     focusTabMsg.textContent = url;
+  }
+});
+
+exportBackupBtn.addEventListener('click', async () => {
+  try {
+    const res = await send<{ ok: boolean; backup?: unknown }>({ type: 'EXPORT_BACKUP' });
+    if (!res?.ok || !res.backup) {
+      flashSaved('Could not export backup.', true);
+      return;
+    }
+    const blob = new Blob([JSON.stringify(res.backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `purrbap-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    flashSaved('Backup exported');
+  } catch {
+    flashSaved('Could not export backup.', true);
+  }
+});
+
+importBackupBtn.addEventListener('click', () => {
+  importBackupFile.value = '';
+  importBackupFile.click();
+});
+
+importBackupFile.addEventListener('change', async () => {
+  const file = importBackupFile.files?.[0];
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text()) as unknown;
+    const res = await send<{ ok: boolean; error?: string }>({ type: 'IMPORT_BACKUP', payload: parsed });
+    if (!res?.ok) {
+      flashSaved(res?.error || 'Invalid backup file.', true);
+      return;
+    }
+    await loadAll();
+    flashSaved('Backup imported');
+  } catch {
+    flashSaved('Could not read backup JSON file.', true);
   }
 });
 
