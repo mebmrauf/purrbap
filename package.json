@@ -18,6 +18,11 @@
     "@types/chrome": "^0.0.313",
     "typescript": "^5.8.2",
     "vite": "^6.2.0",
-    "vitest": "^3.0.7"
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "tar": "^8.2.3",
+    "sharp": "^0.35.6",
+    "tinypool": "^2.2.0"
   }
 }
