@@ -234,7 +234,7 @@ export class PurrBapOverlay {
       <div class="pb-toy-layer" aria-hidden="true"></div>
       <div class="pb-scroll-wrap">
         <div class="pb-key-pop" aria-hidden="true"></div>
-        <div class="pb-partner-slot" role="button" tabindex="0" title="Click to headbump partner cat" aria-label="Partner companion cat"></div>
+        <div class="pb-partner-slot pb-hidden" role="button" tabindex="0" title="Click to headbump partner cat" aria-label="Partner companion cat"></div>
         <svg class="pb-fight-fx" viewBox="0 0 110 92" aria-hidden="true">
           <circle cx="44" cy="48" r="19" fill="#FFF9EE" stroke="#5A4535" stroke-width="1.5"/>
           <circle cx="62" cy="42" r="22" fill="#FFFDF8" stroke="#5A4535" stroke-width="1.5"/>
@@ -508,13 +508,18 @@ export class PurrBapOverlay {
   private ensurePartnerCat(breed: CatBreed, enabled: boolean): void {
     if (this.root) {
       this.root.dataset.partnerOn = enabled ? 'true' : 'false';
+      if (!enabled) this.root.dataset.partner = '';
     }
     if (this.fightBtn) {
       this.fightBtn.classList.toggle('pb-hidden', !enabled);
     }
     if (!this.partnerSlot) return;
     this.partnerSlot.classList.toggle('pb-hidden', !enabled);
-    if (!enabled) return;
+    if (!enabled) {
+      this.partnerSlot.innerHTML = '';
+      this.renderedPartnerKey = '';
+      return;
+    }
     const pair = this.pickPartnerVariant(breed);
     const key = `${pair.breed}:${pair.persona}`;
     if (this.renderedPartnerKey === key) return;
@@ -599,6 +604,10 @@ export class PurrBapOverlay {
   private startRoamLoop(): void {
     if (this.roamTimer !== null || document.hidden) return;
     this.roamTimer = window.setInterval(() => {
+      if (typeof chrome !== 'undefined' && !chrome.runtime?.id) {
+        this.destroy();
+        return;
+      }
       if (!this.root || !this.currentState) return;
       if (document.hidden || this.stageHovered || this.root.classList.contains('pb-hidden')) return;
       const mood = this.root.dataset.mood ?? 'studying';
