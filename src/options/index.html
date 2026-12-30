@@ -13,216 +13,219 @@
           <img src="../icons/icon-48.png" alt="PurrBap logo" width="40" height="40" class="logo" />
           <div>
             <h1>PurrBap Settings</h1>
-            <p>100% local, zero API keys, safe for macOS and Windows.</p>
+            <p>100% local, zero API keys, safe across macOS, Windows, and Linux.</p>
           </div>
         </div>
-        <span class="saved-pill hidden" id="saved-pill">Saved</span>
+        <div class="header-actions">
+          <span id="save-inline-msg" class="save-inline-msg muted" role="status" aria-live="polite"></span>
+          <span class="saved-pill hidden" id="saved-pill">Saved</span>
+          <button id="save-btn" class="btn-primary">Save settings</button>
+        </div>
       </header>
 
-      <section class="card">
-        <h2>Cat Companion Style</h2>
-        <p class="desc">Pick a breed and vibe. Changes update all open tabs immediately.</p>
-        <div class="persona-row" id="persona-picker"></div>
-        <div class="breed-grid" id="breed-picker"></div>
-        <div class="grid-2" style="margin-top:14px;">
-          <div>
-            <label class="label" for="cat-name-input">Cat Name (optional)</label>
-            <input id="cat-name-input" class="input" type="text" maxlength="24" placeholder="e.g. Puchka, Milo, Biscuit" />
-          </div>
-          <div>
-            <label class="label" for="companion-lang-select">Companion Language</label>
-            <select id="companion-lang-select" class="input">
-              <option value="en">English</option>
-              <option value="banglish">Banglish</option>
-              <option value="bn">Bangla</option>
-            </select>
-          </div>
-        </div>
-        <div class="wardrobe-head">
-          <h3>Accessory Wardrobe</h3>
-          <span class="treat-badge" id="options-treats">0 treats</span>
-        </div>
-        <div class="wardrobe-grid" id="wardrobe-picker"></div>
-        <p class="muted" id="wardrobe-msg" style="margin-top:6px;">Earn 10 treats per finished focus session and 1 treat per resisted distraction.</p>
-      </section>
-
-      <section class="card">
-        <h2>Sound & Atmosphere</h2>
-        <p class="desc">Keep the popup calm and tune your typing clicks and soothing background audio here.</p>
-        <div class="checks" style="margin:12px 0;">
-          <label class="toggle">
-            <input type="checkbox" id="sound-enabled" />
-            <span>Enable subtle synthesized sound effects</span>
-          </label>
-        </div>
-        <div class="grid-2">
-          <div>
-            <label class="label" for="typing-sound-select">Typing sound style</label>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <select id="typing-sound-select" class="input">
-                <option value="thock">Classic Thock (warm mechanical)</option>
-                <option value="typewriter">Vintage Typewriter (crisp snap)</option>
-                <option value="marimba">Soft Kalimba (pentatonic pluck)</option>
-                <option value="off">Silent (animation only)</option>
-              </select>
-              <button type="button" id="preview-typing-btn" class="btn-secondary" style="white-space:nowrap;">Preview</button>
+      <div class="settings-grid">
+        <div class="col-stack">
+          <section class="card">
+            <h2>Cat Companion Style</h2>
+            <p class="desc">Pick a breed and vibe. Changes update all open tabs immediately.</p>
+            <div class="persona-row" id="persona-picker"></div>
+            <div class="breed-grid" id="breed-picker"></div>
+            <div class="grid-2" style="margin-top:14px;">
+              <div>
+                <label class="label" for="cat-name-input">Cat Name (optional)</label>
+                <input id="cat-name-input" class="input" type="text" maxlength="24" placeholder="e.g. Puchka, Milo, Biscuit" />
+              </div>
+              <div>
+                <label class="label" for="companion-lang-select">Companion Language</label>
+                <select id="companion-lang-select" class="input">
+                  <option value="en">English</option>
+                  <option value="banglish">Banglish</option>
+                  <option value="bn">Bangla</option>
+                </select>
+              </div>
             </div>
-          </div>
-          <div>
-            <label class="label" for="soundscape-select">Soothing background sound</label>
-            <select id="soundscape-select" class="input">
-              <option value="off">Off</option>
-              <option value="rain">Soft Rain</option>
-              <option value="brown">Warm Brown Noise</option>
-              <option value="breeze">Gentle Breeze</option>
-              <option value="fireplace">Cozy Fireplace</option>
-              <option value="night">Warm Night Crickets</option>
-            </select>
-          </div>
-        </div>
-        <div style="margin-top:12px;display:flex;align-items:center;gap:12px;">
-          <label class="label" for="soundscape-vol" style="margin:0;white-space:nowrap;">Background volume</label>
-          <input id="soundscape-vol" type="range" min="0" max="1" step="0.05" value="0.35" style="flex:1;accent-color:var(--accent);" />
-        </div>
-      </section>
+            <div class="wardrobe-head">
+              <h3>Accessory Wardrobe</h3>
+              <span class="treat-badge" id="options-treats">0 treats</span>
+            </div>
+            <div class="wardrobe-grid" id="wardrobe-picker"></div>
+            <p class="muted" id="wardrobe-msg" style="margin-top:6px;">Earn 10 treats per finished focus session and 1 treat per resisted distraction.</p>
+          </section>
 
-      <section class="card">
-        <h2>On-Device Intelligence</h2>
-        <p class="desc" id="nano-status-text">Checking built-in browser AI (Gemini Nano)...</p>
-        <div class="checks" style="margin:10px 0 14px;">
-          <label class="toggle">
-            <input type="checkbox" id="gemini-nano-toggle" />
-            <span>Use built-in browser AI (Gemini Nano) automatically when supported (0 MB download, 0 API key)</span>
-          </label>
-          <label class="toggle">
-            <input type="checkbox" id="focus-lens-toggle" />
-            <span>Surgical Focus Lens: hide YouTube feeds, sidebar, Shorts, comments, and social rails during study</span>
-          </label>
-        </div>
-
-        <h3 style="margin-top:12px;">Optional Fallback Embedding Model</h3>
-        <p class="desc">
-          If Gemini Nano is unavailable on your device, you can optionally download <code>all-MiniLM-L6-v2</code> (~23 MB) inside one shared Offscreen sandbox with single-threaded WASM and 5-minute idle auto-unload.
-        </p>
-        <ul class="safety-list">
-          <li>Runs in one shared Offscreen sandbox, never duplicated across tabs.</li>
-          <li>Uses single-threaded WASM so it stays gentle on laptop fans and battery.</li>
-          <li>Auto-unloads after 5 minutes of inactivity to return memory back to ~0 MB.</li>
-          <li>Cached locally in your browser. Zero requests to any backend or API key.</li>
-        </ul>
-        <div id="low-mem-warning" class="warn-box hidden">
-          Your device reports low available RAM (2 GB or less). Local heuristics are recommended instead.
-        </div>
-
-        <div class="ai-status-row">
-          <span class="status-badge" id="ai-status-badge">Disabled</span>
-          <span class="status-detail" id="ai-status-detail">No model downloaded</span>
+          <section class="card">
+            <h2>Sound & Atmosphere</h2>
+            <p class="desc">Keep the popup calm and tune your typing clicks and soothing background audio here.</p>
+            <div class="checks" style="margin:12px 0;">
+              <label class="toggle">
+                <input type="checkbox" id="sound-enabled" />
+                <span>Enable subtle synthesized sound effects</span>
+              </label>
+            </div>
+            <div class="sound-controls">
+              <div>
+                <label class="label" for="typing-sound-select">Typing sound style</label>
+                <div class="inline-control">
+                  <select id="typing-sound-select" class="input">
+                    <option value="thock">Classic Thock (warm mechanical)</option>
+                    <option value="typewriter">Vintage Typewriter (crisp snap)</option>
+                    <option value="marimba">Soft Kalimba (pentatonic pluck)</option>
+                    <option value="off">Silent (animation only)</option>
+                  </select>
+                  <button type="button" id="preview-typing-btn" class="btn-secondary" style="white-space:nowrap;">Preview</button>
+                </div>
+              </div>
+              <div>
+                <label class="label" for="soundscape-select">Soothing background sound</label>
+                <select id="soundscape-select" class="input">
+                  <option value="off">Off</option>
+                  <option value="rain">Soft Rain</option>
+                  <option value="brown">Warm Brown Noise</option>
+                  <option value="breeze">Gentle Breeze</option>
+                  <option value="fireplace">Cozy Fireplace</option>
+                  <option value="night">Warm Night Crickets</option>
+                </select>
+              </div>
+            </div>
+            <div class="volume-row">
+              <label class="label" for="soundscape-vol" style="margin:0;white-space:nowrap;">Background volume</label>
+              <input id="soundscape-vol" type="range" min="0" max="1" step="0.05" value="0.35" class="range-input" />
+            </div>
+          </section>
         </div>
 
-        <div class="progress-track hidden" id="progress-track">
-          <div class="progress-bar" id="progress-bar"></div>
+        <div class="col-stack">
+          <section class="card">
+            <h2>Behavior & Companion</h2>
+            <div class="grid-3">
+              <div>
+                <label class="label" for="default-duration">Default focus (min)</label>
+                <input id="default-duration" class="input" type="number" min="1" max="180" />
+              </div>
+              <div>
+                <label class="label" for="default-break">Default break (min)</label>
+                <input id="default-break" class="input" type="number" min="1" max="60" />
+              </div>
+              <div>
+                <label class="label" for="excuse-minutes">Excuse pass (min)</label>
+                <input id="excuse-minutes" class="input" type="number" min="1" max="15" />
+              </div>
+            </div>
+
+            <div class="checks">
+              <label class="toggle">
+                <input type="checkbox" id="respect-pinned" />
+                <span>Redirect pinned tabs instead of closing them</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="show-idle" />
+                <span>Keep PurrBap hanging out on pages even when no focus session is running</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="wellness-nudges" />
+                <span>Gentle wellness reminders (water, stretch, 20-20-20 eye rest) every 25 min</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="auto-pause-blur" />
+                <span>Auto-pause timer when leaving the browser for another app window</span>
+              </label>
+            </div>
+
+            <div class="btn-group">
+              <button id="reset-stats-btn" class="btn-secondary">Reset today's stats</button>
+              <span class="muted" style="font-size:12px;">Toggles auto-save; use Save settings for numbers and host lists.</span>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>Site Rules</h2>
+            <div class="grid-2">
+              <div>
+                <label class="label" for="allow-hosts">Always allow (one host per line)</label>
+                <textarea id="allow-hosts" class="textarea" rows="5" placeholder="notion.so&#10;myuniversity.edu"></textarea>
+              </div>
+              <div>
+                <label class="label" for="block-hosts">Always block (one host per line)</label>
+                <textarea id="block-hosts" class="textarea" rows="5" placeholder="instagram.com&#10;tiktok.com"></textarea>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>On-Device Intelligence</h2>
+            <p class="desc" id="nano-status-text">Checking built-in browser AI (Gemini Nano)...</p>
+            <div class="checks" style="margin:10px 0 12px;">
+              <label class="toggle">
+                <input type="checkbox" id="gemini-nano-toggle" />
+                <span>Use built-in browser AI (Gemini Nano) when supported (0 MB download)</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="focus-lens-toggle" />
+                <span>Surgical Focus Lens: hide distracting feeds, Shorts, and social rails</span>
+              </label>
+            </div>
+
+            <h3 style="margin-top:10px;">Optional Fallback Embedding Model</h3>
+            <p class="desc">
+              Optional <code>all-MiniLM-L6-v2</code> (~23 MB) in one shared Offscreen sandbox with single-threaded WASM and 5-minute idle auto-unload.
+            </p>
+            <div id="low-mem-warning" class="warn-box hidden" style="margin-top:10px;">
+              Your device reports low available RAM (2 GB or less). Local heuristics are recommended instead.
+            </div>
+
+            <div class="ai-status-row" style="margin-top:10px;">
+              <span class="status-badge" id="ai-status-badge">Disabled</span>
+              <span class="status-detail" id="ai-status-detail">No model downloaded</span>
+            </div>
+
+            <div class="progress-track hidden" id="progress-track">
+              <div class="progress-bar" id="progress-bar"></div>
+            </div>
+
+            <div class="btn-group">
+              <button id="download-ai-btn" class="btn-primary">Download & Enable (~23 MB)</button>
+              <button id="delete-ai-btn" class="btn-danger hidden">Delete Model</button>
+              <label class="toggle hidden" id="enable-ai-wrap">
+                <input type="checkbox" id="enable-ai-toggle" />
+                <span>Active</span>
+              </label>
+            </div>
+
+            <div class="test-box hidden" id="ai-test-box">
+              <h3>Quick Local Check</h3>
+              <div class="grid-2">
+                <input id="test-goal" class="input" type="text" value="biology cells mitosis exam" placeholder="Study goal" />
+                <input id="test-title" class="input" type="text" value="Mitosis explained in 10 minutes" placeholder="Sample page title" />
+              </div>
+              <div class="test-action-row">
+                <button id="test-ai-btn" class="btn-secondary">Run semantic score</button>
+                <span id="test-result" class="muted"></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="card compact-card">
+            <div>
+              <h2>Optional Focus New Tab Page</h2>
+              <p class="desc">PurrBap does not override your default New Tab. Open it here or copy its URL for browser startup.</p>
+            </div>
+            <div class="btn-group" style="margin-top:10px;">
+              <button id="open-focus-tab-btn" class="btn-secondary">Open Focus Tab</button>
+              <button id="copy-focus-tab-btn" class="btn-secondary">Copy Tab URL</button>
+              <span id="focus-tab-msg" class="muted"></span>
+            </div>
+          </section>
         </div>
 
-        <div class="btn-group">
-          <button id="download-ai-btn" class="btn-primary">Download & Enable (~23 MB)</button>
-          <button id="delete-ai-btn" class="btn-danger hidden">Delete Model</button>
-          <label class="toggle hidden" id="enable-ai-wrap">
-            <input type="checkbox" id="enable-ai-toggle" />
-            <span>Active</span>
-          </label>
-        </div>
+        <section class="card span-full">
+          <h2>Today's Local Stats & Habit Drift Heatmap</h2>
+          <div id="top-hosts" class="muted" style="margin-bottom:14px;">No tabs bapped yet today.</div>
+          <h3>When You Stray (7 days x 24 hours)</h3>
+          <p class="desc" id="heatmap-insight" style="margin-bottom:10px;">Start a focus session to uncover your peak distraction hours.</p>
+          <div class="heatmap-wrap" id="drift-heatmap"></div>
+        </section>
+      </div>
 
-        <div class="test-box hidden" id="ai-test-box">
-          <h3>Quick Local Check</h3>
-          <div class="grid-2">
-            <input id="test-goal" class="input" type="text" value="biology cells mitosis exam" placeholder="Study goal" />
-            <input id="test-title" class="input" type="text" value="Mitosis explained in 10 minutes" placeholder="Sample page title" />
-          </div>
-          <div class="test-action-row">
-            <button id="test-ai-btn" class="btn-secondary">Run semantic score</button>
-            <span id="test-result" class="muted"></span>
-          </div>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>Site Rules</h2>
-        <div class="grid-2">
-          <div>
-            <label class="label" for="allow-hosts">Always allow (one host per line)</label>
-            <textarea id="allow-hosts" class="textarea" rows="5" placeholder="notion.so&#10;myuniversity.edu"></textarea>
-          </div>
-          <div>
-            <label class="label" for="block-hosts">Always block (one host per line)</label>
-            <textarea id="block-hosts" class="textarea" rows="5" placeholder="instagram.com&#10;tiktok.com"></textarea>
-          </div>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>Behavior & Companion</h2>
-        <div class="grid-3">
-          <div>
-            <label class="label" for="default-duration">Default focus (min)</label>
-            <input id="default-duration" class="input" type="number" min="1" max="180" />
-          </div>
-          <div>
-            <label class="label" for="default-break">Default break (min)</label>
-            <input id="default-break" class="input" type="number" min="1" max="60" />
-          </div>
-          <div>
-            <label class="label" for="excuse-minutes">Excuse pass (min)</label>
-            <input id="excuse-minutes" class="input" type="number" min="1" max="15" />
-          </div>
-        </div>
-
-        <div class="checks">
-          <label class="toggle">
-            <input type="checkbox" id="respect-pinned" />
-            <span>Redirect pinned tabs instead of closing them</span>
-          </label>
-          <label class="toggle">
-            <input type="checkbox" id="show-idle" />
-            <span>Keep PurrBap hanging out on pages even when no focus session is running</span>
-          </label>
-          <label class="toggle">
-            <input type="checkbox" id="wellness-nudges" />
-            <span>Gentle wellness reminders (water, stretch, 20-20-20 eye rest) every 25 min</span>
-          </label>
-          <label class="toggle">
-            <input type="checkbox" id="auto-pause-blur" />
-            <span>Auto-pause timer when leaving the browser for another app window</span>
-          </label>
-        </div>
-
-        <div class="btn-group">
-          <button id="save-btn" class="btn-primary">Save settings</button>
-          <button id="reset-stats-btn" class="btn-secondary">Reset today's stats</button>
-          <span id="save-inline-msg" class="save-inline-msg muted" role="status" aria-live="polite"></span>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>Optional Focus New Tab Page</h2>
-        <p class="desc">
-          PurrBap does not override your default New Tab automatically. If you want your cat, typing sounds, and search bar on a fresh tab, open it here or copy its URL into your browser's startup settings.
-        </p>
-        <div class="btn-group" style="margin-top:12px;">
-          <button id="open-focus-tab-btn" class="btn-secondary">Open Focus Tab</button>
-          <button id="copy-focus-tab-btn" class="btn-secondary">Copy Tab URL</button>
-          <span id="focus-tab-msg" class="muted"></span>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>Today's Local Stats & Habit Drift Heatmap</h2>
-        <div id="top-hosts" class="muted" style="margin-bottom:14px;">No tabs bapped yet today.</div>
-        <h3>When You Stray (7 days x 24 hours)</h3>
-        <p class="desc" id="heatmap-insight" style="margin-bottom:10px;">Start a focus session to uncover your peak distraction hours.</p>
-        <div class="heatmap-wrap" id="drift-heatmap"></div>
-      </section>
-
-      <footer class="muted" style="text-align:center;font-size:12px;padding:6px 0 12px;">
+      <footer class="muted" style="text-align:center;font-size:12px;padding:4px 0 12px;">
         Built by <a href="https://bmrauf.me" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700;text-decoration:none;">B M Rauf (bmrauf.me)</a>
         |
         <a href="https://github.com/mebmrauf/purrbap/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:none;">Privacy Policy</a>
