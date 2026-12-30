@@ -441,6 +441,65 @@ h1 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+  width: 100%;
+}
+
+.exit-guard {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  border: 1px solid #ecc6b8;
+  text-align: left;
+}
+
+.exit-guard-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.exit-cat {
+  width: 46px;
+  height: 42px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.exit-cat svg {
+  width: 46px;
+  height: 42px;
+}
+
+.exit-cat .pb-eye-open,
+.exit-cat .pb-eye-sleep {
+  display: none;
+}
+
+.exit-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.exit-copy strong {
+  font-size: 12px;
+  color: #7c2d1f;
+}
+
+.exit-copy span {
+  font-size: 11px;
+  color: #6b4b40;
+  line-height: 1.3;
+}
+
+.btn-danger:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
 }
 
 /* Active Session Ring */
