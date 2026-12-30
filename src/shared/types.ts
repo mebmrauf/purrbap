@@ -122,9 +122,11 @@ export interface SemanticAiSettings {
 }
 
 export interface Settings {
+  settingsVersion?: number;
   strictness: StrictnessLevel;
   soundEnabled: boolean;
   showWhenIdle: boolean;
+  wellnessNudgesEnabled: boolean;
   catMinimized: boolean;
   catBreed: CatBreed;
   catPersona: CatPersona;
@@ -163,6 +165,10 @@ export interface HabitData {
   bondXp: number;
   unlockedAccessories: CatAccessory[];
   parkedTabs: ParkedTab[];
+  streakDays: number;
+  lastCheckInDate: string;
+  hangoutTreatsDate: string;
+  hangoutTreatsToday: number;
 }
 
 export interface PurrBapSnapshot {
@@ -211,6 +217,12 @@ export interface OverlayPushMessage {
   stareReason?: string;
 }
 
+export interface OverlayActionMessage {
+  type: 'OVERLAY_ACTION';
+  action: 'pet' | 'yarn' | 'cheer' | 'wellness';
+  text?: string;
+}
+
 export type RuntimeRequest =
   | { type: 'GET_SNAPSHOT' }
   | { type: 'START_SESSION'; goal: string; durationMinutes: number; breakMinutes: number }
@@ -227,6 +239,8 @@ export type RuntimeRequest =
   | { type: 'CLEAR_PARKED_TABS' }
   | { type: 'UNLOCK_ACCESSORY'; accessory: CatAccessory }
   | { type: 'PET_CAT' }
+  | { type: 'PLAY_YARN' }
+  | { type: 'TRIGGER_OVERLAY_ACTION'; action: 'pet' | 'yarn' | 'cheer' }
   | { type: 'SET_SOUNDSCAPE'; soundscape: SoundscapeType; volume: number }
   | { type: 'USER_CLOSE_CURRENT_TAB'; hostname: string; reason: string; url?: string; title?: string }
   | { type: 'WARNING_TIMEOUT'; hostname: string; reason: string; url?: string; title?: string }

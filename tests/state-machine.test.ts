@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   advanceSessionPhase,
+  applyDailyCheckIn,
+  awardHangoutInteraction,
   earlyExitPhraseMatches,
   getEarlyExitPolicy,
   grantExcusePass,
@@ -12,6 +14,7 @@ import {
   stopFocusSession
 } from '../src/background/state-machine';
 import {
+  createDefaultHabit,
   createDefaultSession,
   createDefaultSettings,
   createDefaultStats
@@ -124,5 +127,43 @@ describe('PurrBap session state machine', () => {
 
     expect(earlyExitPhraseMatches('bio120 cells', 'BIO120 cells')).toBe(true);
     expect(earlyExitPhraseMatches('nope', 'BIO120 cells')).toBe(false);
+  });
+
+  it('tracks daily check-in streaks and caps hangout interaction treats per day', () => {
+    const day1 = new Date(2026, 11, 29, 10, 0).getTime();
+    const day2 = new Date(2026, 11, 30, 10, 0).getTime();
+    const day4 = new Date(2027, 0, 1, 10, 0).getTime();
+
+    const first = applyDailyCheckIn(createDefaultHabit(), day1);
+    expect(first.checkedIn).toBe(true);
+    expect(first.habit.streakDays).toBe(1);
+    expect(first.habit.treats).toBe(3);
+
+    const sameDay = applyDailyCheckIn(first.habit, day1 + 60_000);
+    expect(sameDay.checkedIn).toBe(false);
+
+    const consecutive = applyDailyCheckIn(first.habit, day2);
+    expect(consecutive.habit.streakDays).toBe(2);
+    expect(consecutive.habit.treats).toBe(6);
+
+    const resetStreak = applyDailyCheckIn(consecutive.habit, day4);
+    expect(resetStreak.habit.streakDays).toBe(1);
+
+    let habit = resetStreak.habit;
+    const beforeTreats = habit.treats;
+    for (let i = 0; i < 5; i++) {
+      const res = awardHangoutInteraction(habit, day4 + i * 1000);
+      habit = res.habit;
+      expect(res.earnedTreat).toBe(i < 3);
+    }
+    expect(habit.treats).toBe(beforeTreats + 3);
+    expect(habit.bondXp).toBe(resetStreak.habit.bondXp + 10);
+  });
+
+  it('defaults showWhenIdle and wellnessNudgesEnabled to true in v0.2.0', () => {
+    const settings = createDefaultSettings();
+    expect(settings.showWhenIdle).toBe(true);
+    expect(settings.wellnessNudgesEnabled).toBe(true);
+    expect(settings.settingsVersion).toBe(2);
   });
 });

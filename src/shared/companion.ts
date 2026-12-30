@@ -41,6 +41,8 @@ interface PhraseSet {
   cheers: string[];
   petted: string[];
   caught: string[];
+  hangout: string[];
+  wellness: string[];
   celebrate: string;
   breakRitual: string;
   greetings: Record<DayMood, string>;
@@ -65,14 +67,26 @@ const PHRASES: Record<CompanionLang, PhraseSet> = {
       '{name} saw that tab.',
       'Nice try. Stay locked in.'
     ],
+    hangout: [
+      'Just keeping you company.',
+      'Cozy tab vibes.',
+      '{name} is right here beside you.',
+      'Tap me anytime to play or focus.'
+    ],
+    wellness: [
+      'Quick sip of water?',
+      '20-20-20: look 20 ft away for 20s.',
+      'Roll your shoulders and unclench your jaw.',
+      'Time for a quick stretch beside {name}.'
+    ],
     celebrate: 'Session complete. You earned that break.',
     breakRitual: '20-20-20: look 20 ft away for 20s and drink water.',
     greetings: {
-      morning: 'Good morning. Slow start is still a start.',
-      afternoon: 'Sunny afternoon focus.',
-      evening: 'Calm evening session.',
-      night: 'Late night grind. Sip some water.',
-      latenight: 'Very late. Rest helps memory too.'
+      morning: 'Good morning. Cozy start ahead.',
+      afternoon: 'Sunny afternoon vibes.',
+      evening: 'Calm evening hangout.',
+      night: 'Late night browsing. Sip some water.',
+      latenight: 'Very late. Rest helps you feel better tomorrow.'
     }
   },
   banglish: {
@@ -93,12 +107,24 @@ const PHRASES: Record<CompanionLang, PhraseSet> = {
       '{name} kintu dekhe felse.',
       'Oho, abar scroll? Back to study.'
     ],
+    hangout: [
+      'Tomar shathe shudhu boshe achi.',
+      'Darun cozy vibe cholche.',
+      '{name} tomar pashei ache.',
+      'Chaile khelte ba focus korte paro.'
+    ],
+    wellness: [
+      'Ektu pani kheye nao?',
+      '20s screen theke dure takao.',
+      'Ghar ta ektu ghorao, relax koro.',
+      '{name} er shathe ektu stretch koro.'
+    ],
     celebrate: 'Session done! Ebar bhalo kore break nao.',
     breakRitual: 'Ektu pani khao ar 20s dure takao.',
     greetings: {
       morning: 'Shokal shokal darun start.',
-      afternoon: 'Choto goal niye focus koro.',
-      evening: 'Shondhyay shanto pora.',
+      afternoon: 'Shanto dupur, pashe achi.',
+      evening: 'Shondhyay cozy hangout.',
       night: 'Raat hoye gese. Ektu pani khao.',
       latenight: 'Onek raat! Ghumao ektu por.'
     }
@@ -121,14 +147,26 @@ const PHRASES: Record<CompanionLang, PhraseSet> = {
       '{name} কিন্তু দেখে ফেলেছে।',
       'আবার স্ক্রল? এখন মন দিয়ে পড়ো।'
     ],
+    hangout: [
+      'তোমাকে সঙ্গ দিতে পাশেই আছি।',
+      'বেশ আরামদায়ক সময় কাটছে।',
+      '{name} সবসময় তোমার পাশে আছে।',
+      'ইচ্ছে হলে খেলতে বা ফোকাস করতে পারো।'
+    ],
+    wellness: [
+      'একটু পানি খেয়ে নাও তো?',
+      'চোখকে বিশ্রাম দাও: ২০ সেকেন্ড দূরে তাকাও।',
+      'কাঁধ দুটো একটু হালকা করে ঘোরও।',
+      '{name} এর সাথে একটু হাত-পা ছাড়ো।'
+    ],
     celebrate: 'সেশন শেষ! এবার সুন্দর একটি বিরতি নাও।',
     breakRitual: 'একটু পানি খাও এবং ২০ সেকেন্ড দূরে তাকাও।',
     greetings: {
-      morning: 'সুপ্রভাত। ধীরে শুরু করাও ভালো শুরু।',
-      afternoon: 'দুপুরের শান্ত ফোকাস সময়।',
-      evening: 'সন্ধ্যায় মন দিয়ে একটু পড়াশোনা।',
+      morning: 'সুপ্রভাত। সুন্দর একটা দিন শুরু হোক।',
+      afternoon: 'শান্ত দুপুর, পাশেই আছি।',
+      evening: 'সন্ধ্যায় আরামদায়ক আড্ডা।',
       night: 'রাত হচ্ছে, একটু পানি খেয়ে নাও।',
-      latenight: 'অনেক রাত হয়েছে। ঘুমও পরীক্ষার জন্য জরুরি।'
+      latenight: 'অনেক রাত হয়েছে। একটু বিশ্রামও জরুরি।'
     }
   }
 };
@@ -139,7 +177,7 @@ function formatLine(template: string, catName: string): string {
 }
 
 export function pickCompanionLine(
-  kind: 'cheers' | 'petted' | 'caught',
+  kind: 'cheers' | 'petted' | 'caught' | 'hangout' | 'wellness',
   lang: CompanionLang = 'en',
   catName = ''
 ): string {

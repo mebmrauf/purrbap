@@ -1,4 +1,4 @@
-import type { OverlayPushMessage, PurrBapSnapshot, RuntimeRequest } from '../shared/types';
+import type { OverlayActionMessage, OverlayPushMessage, PurrBapSnapshot, RuntimeRequest } from '../shared/types';
 import { extractPageMeta, getActiveYouTubeMiniplayerKey } from './metadata';
 import { PurrBapOverlay } from './overlay';
 import { unlockAudio } from './sound';
@@ -78,6 +78,8 @@ if (!win.__purrbapLoaded) {
     },
     onStareDone: () => void sendRuntime({ type: 'STARE_DONE' }),
     onPetCat: () => void sendRuntime({ type: 'PET_CAT' }),
+    onPlayYarn: () => void sendRuntime({ type: 'PLAY_YARN' }),
+    onQuickFocus: () => void sendRuntime({ type: 'START_SESSION', goal: '', durationMinutes: 25, breakMinutes: 5 }),
     onSavePosition: (position) => void sendRuntime({ type: 'SAVE_CAT_POSITION', position }),
     onSetMinimized: (minimized) => void sendRuntime({ type: 'SET_CAT_MINIMIZED', minimized })
   });
@@ -114,9 +116,14 @@ if (!win.__purrbapLoaded) {
     }, delayMs);
   }
 
-  // Receive state pushes from the background service worker
-  chrome.runtime.onMessage.addListener((msg: OverlayPushMessage) => {
-    if (msg && msg.type === 'OVERLAY_UPDATE') {
+  // Receive state pushes and companion actions from the background service worker
+  chrome.runtime.onMessage.addListener((msg: OverlayPushMessage | OverlayActionMessage) => {
+    if (!msg) return;
+    if (msg.type === 'OVERLAY_ACTION') {
+      overlay.triggerExternalAction(msg.action, msg.text);
+      return;
+    }
+    if (msg.type === 'OVERLAY_UPDATE') {
       overlay.applyUpdate(msg);
       const nowActiveStudying = msg.phase === 'studying' && msg.pausedRemainingMs === null;
       const isIdleTransition =
