@@ -64,7 +64,7 @@ body {
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
   gap: 1.125rem;
-  align-items: start;
+  align-items: stretch;
 }
 
 .col-stack {
@@ -72,6 +72,11 @@ body {
   flex-direction: column;
   gap: 1.125rem;
   min-width: 0;
+  height: 100%;
+}
+
+.col-stack > .card:last-child {
+  flex: 1;
 }
 
 .span-full {
