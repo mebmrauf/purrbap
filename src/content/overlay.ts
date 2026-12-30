@@ -56,6 +56,7 @@ export class PurrBapOverlay {
   private roamTimer: number | null = null;
   private roamOffsetX = 0;
   private autoPlayDeck: string[] = [];
+  private lastTypingAt = 0;
   private stageHovered = false;
   private breathTimer: number | null = null;
   private toyRafId: number | null = null;
@@ -602,6 +603,7 @@ export class PurrBapOverlay {
       if (document.hidden || this.stageHovered || this.root.classList.contains('pb-hidden')) return;
       const mood = this.root.dataset.mood ?? 'studying';
       if (mood === 'napping' || mood === 'warning' || mood === 'swatting' || mood === 'staring' || mood === 'minimized') return;
+      if (mood === 'typing' || this.root.dataset.typing === 'true' || Date.now() - this.lastTypingAt < 8000) return;
       if (this.breathRing && !this.breathRing.classList.contains('pb-hidden')) return;
       if (this.root.dataset.partner === 'fight' || this.root.dataset.activity || this.root.dataset.peekaboo || this.toyRafId !== null) return;
 
@@ -1427,6 +1429,7 @@ export class PurrBapOverlay {
     if (!this.root || this.root.classList.contains('pb-hidden')) return;
     if (this.currentState?.soundEnabled) unlockAudio(true);
     this.lastActivityAt = Date.now();
+    this.lastTypingAt = this.lastActivityAt;
     if (this.root.dataset.mood === 'napping') {
       this.root.dataset.mood = this.defaultRestMood();
     }
