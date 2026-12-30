@@ -198,7 +198,7 @@ if (!win.__purrbapLoaded) {
     }
     if (msg.type === 'OVERLAY_UPDATE') {
       currentPhase = msg.phase;
-      currentSoundEnabled = msg.soundEnabled;
+      currentSoundEnabled = msg.soundEnabled && !msg.quietMode;
       overlay.applyUpdate(msg);
       const nowActiveStudying = msg.phase === 'studying' && msg.pausedRemainingMs === null;
       const isIdleTransition =
@@ -305,7 +305,7 @@ if (!win.__purrbapLoaded) {
   void sendRuntime<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' }).then((snap) => {
     if (!snap || !snap.session || !snap.settings) return;
     currentPhase = snap.session.phase;
-    currentSoundEnabled = snap.settings.soundEnabled;
+    currentSoundEnabled = snap.settings.soundEnabled && !snap.settings.quietMode;
     lastActiveStudying =
       snap.session.phase === 'studying' && snap.session.pausedRemainingMs === null;
     overlay.applyUpdate({
@@ -327,6 +327,8 @@ if (!win.__purrbapLoaded) {
       minimized: snap.settings.catMinimized,
       position: snap.settings.catPosition,
       soundEnabled: snap.settings.soundEnabled,
+      quietMode: snap.settings.quietMode,
+      sfxVolume: snap.settings.sfxVolume,
       typingSound: snap.settings.typingSound,
       soundscape: snap.settings.soundscape,
       activeToy: snap.habit.activeToy

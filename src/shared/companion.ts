@@ -49,6 +49,9 @@ interface PhraseSet {
   wake: string[];
   playfight: string[];
   bonk: string[];
+  highfive: string[];
+  peekaboo: string[];
+  bubbles: string[];
   celebrate: string;
   breakRitual: string;
   greetings: Record<DayMood, string>;
@@ -116,6 +119,21 @@ const PHRASES: Record<CompanionLang, PhraseSet> = {
       'BONK! Both leaped for the same one.',
       'Head-to-head collision. Both are dizzy and giggling.',
       'Oops, tiny forehead bonk!'
+    ],
+    highfive: [
+      'Up high! Best paw five ever.',
+      'Nice one! Teamwork makes the dream work.',
+      'Crisp little paw slap!'
+    ],
+    peekaboo: [
+      'Peekaboo! Found me.',
+      'Boo! Just checking if you smiled.',
+      'Sneaky cat popped right back out.'
+    ],
+    bubbles: [
+      'Pop, pop! Tiny rainbow calm break.',
+      'Caught a floating bubble.',
+      'Soft bubbles for a gentle pause.'
     ],
     celebrate: 'Session complete. You earned that break.',
     breakRitual: '20-20-20: look 20 ft away for 20s and drink water.',
@@ -189,6 +207,21 @@ const PHRASES: Record<CompanionLang, PhraseSet> = {
       'Kopal e kopal e choto bonk!',
       'Dujonei matha ghure heshe dilo.'
     ],
+    highfive: [
+      'High five! Darun paw slap.',
+      'Chomotkar! Amra shera team.',
+      'Thik shomoye dhore felecho.'
+    ],
+    peekaboo: [
+      'Peekaboo! Khuje pele to.',
+      'Hoi! Chotto surprise.',
+      'Lukiye chilam, abar ber hlam.'
+    ],
+    bubbles: [
+      'Pop pop! Chotto bubble break.',
+      'Halka bubble ta fete gelo.',
+      'Mon bhalo korar chotto khela.'
+    ],
     celebrate: 'Session done! Ebar bhalo kore break nao.',
     breakRitual: 'Ektu pani khao ar 20s dure takao.',
     greetings: {
@@ -261,6 +294,21 @@ const PHRASES: Record<CompanionLang, PhraseSet> = {
       'কপালে কপালে মিষ্টি টক্কর!',
       'দুজনই হেসে গড়াগড়ি খাচ্ছে।'
     ],
+    highfive: [
+      'হাই ফাইভ! দারুণ হয়েছে।',
+      'সুন্দর টিমওয়ার্ক! মিষ্টি একটা থাবা।',
+      'একদম ঠিক সময়ে ধরে ফেলেছ।'
+    ],
+    peekaboo: [
+      'পিকাবু! খুঁজে পেলে তো।',
+      'উঁকি দিয়েই ফিরে এলাম।',
+      'ছোট্ট একটু লুকোচুরি!'
+    ],
+    bubbles: [
+      'পপ পপ! হালকা বাবল বিরতি।',
+      'একটা বাবল ফাটল!',
+      'মন শান্ত করার ছোট্ট খেলা।'
+    ],
     celebrate: 'সেশন শেষ! এবার সুন্দর একটি বিরতি নাও।',
     breakRitual: 'একটু পানি খাও এবং ২০ সেকেন্ড দূরে তাকাও।',
     greetings: {
@@ -289,7 +337,10 @@ export type CompanionLineKind =
   | 'nap'
   | 'wake'
   | 'playfight'
-  | 'bonk';
+  | 'bonk'
+  | 'highfive'
+  | 'peekaboo'
+  | 'bubbles';
 
 export function pickCompanionLine(
   kind: CompanionLineKind,

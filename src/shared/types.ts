@@ -35,6 +35,18 @@ export type CatMood =
   | 'petted'
   | 'minimized';
 
+export type CatExpression =
+  | 'neutral'
+  | 'curious'
+  | 'excited'
+  | 'proud'
+  | 'confused'
+  | 'sleepy'
+  | 'surprised'
+  | 'mischievous'
+  | 'shy'
+  | 'comforting';
+
 export type VerdictAction = 'allow' | 'warn' | 'swat' | 'ambiguous';
 
 export interface SiteContext {
@@ -135,6 +147,8 @@ export interface Settings {
   settingsVersion?: number;
   strictness: StrictnessLevel;
   soundEnabled: boolean;
+  quietMode: boolean;
+  sfxVolume: number;
   typingSound: TypingSoundStyle;
   showWhenIdle: boolean;
   wellnessNudgesEnabled: boolean;
@@ -222,6 +236,8 @@ export interface OverlayPushMessage {
   minimized: boolean;
   position: CatPosition;
   soundEnabled: boolean;
+  quietMode?: boolean;
+  sfxVolume?: number;
   typingSound: TypingSoundStyle;
   soundscape: SoundscapeType;
   activeToy?: ToyType;
@@ -246,7 +262,7 @@ export interface OverlayPushMessage {
 
 export interface OverlayActionMessage {
   type: 'OVERLAY_ACTION';
-  action: 'pet' | 'yarn' | 'cheer' | 'feed' | 'boop' | 'nap' | 'wellness' | 'breathe' | 'gift' | 'butterfly' | 'feather' | 'mood-good' | 'mood-tired' | 'mood-stressed' | 'mood-low';
+  action: 'pet' | 'yarn' | 'cheer' | 'feed' | 'boop' | 'nap' | 'wellness' | 'breathe' | 'gift' | 'butterfly' | 'feather' | 'highfive' | 'peekaboo' | 'bubbles' | 'mood-good' | 'mood-tired' | 'mood-stressed' | 'mood-low';
   text?: string;
   giftKind?: GiftKind;
 }

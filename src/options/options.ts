@@ -19,6 +19,8 @@ const defaultBreak = document.getElementById('default-break') as HTMLInputElemen
 const excuseMinutes = document.getElementById('excuse-minutes') as HTMLInputElement;
 const searchEngineSelect = document.getElementById('search-engine-select') as HTMLSelectElement;
 const soundEnabled = document.getElementById('sound-enabled') as HTMLInputElement;
+const quietMode = document.getElementById('quiet-mode') as HTMLInputElement;
+const sfxVol = document.getElementById('sfx-vol') as HTMLInputElement;
 const typingSoundSelect = document.getElementById('typing-sound-select') as HTMLSelectElement;
 const previewTypingBtn = document.getElementById('preview-typing-btn')!;
 const soundscapeSelect = document.getElementById('soundscape-select') as HTMLSelectElement;
@@ -365,6 +367,8 @@ async function loadAll(): Promise<void> {
   excuseMinutes.value = String(snap.settings.excusePassMinutes);
   searchEngineSelect.value = snap.settings.searchEngine ?? 'duckduckgo';
   soundEnabled.checked = snap.settings.soundEnabled;
+  quietMode.checked = Boolean(snap.settings.quietMode);
+  sfxVol.value = String(snap.settings.sfxVolume ?? 0.85);
   typingSoundSelect.value = snap.settings.typingSound;
   soundscapeSelect.value = snap.settings.soundscape;
   soundscapeVol.value = String(snap.settings.soundscapeVolume);
@@ -475,6 +479,12 @@ focusLensToggle.addEventListener('change', () => {
 });
 soundEnabled.addEventListener('change', () => {
   void patchSettings({ soundEnabled: soundEnabled.checked }, 'Sound setting saved');
+});
+quietMode.addEventListener('change', () => {
+  void patchSettings({ quietMode: quietMode.checked }, quietMode.checked ? 'Quiet mode enabled' : 'Quiet mode disabled');
+});
+sfxVol.addEventListener('input', () => {
+  void send({ type: 'UPDATE_SETTINGS', patch: { sfxVolume: Number(sfxVol.value) } });
 });
 typingSoundSelect.addEventListener('change', () => {
   const style = (typingSoundSelect.value as TypingSoundStyle) || 'thock';

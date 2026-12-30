@@ -2,12 +2,13 @@ import { CAT_BREEDS, CAT_PERSONAS, buildCatSvg } from '../shared/cat-profiles';
 import { getBreakRitualLine, getCelebrateLine, getDayGreeting, getDayMood, getFeelingLine, getGiftLine, pickCompanionLine, pickRandomGift } from '../shared/companion';
 import { computeGaze } from '../shared/eye-geometry';
 import { clampInt, escapeHtml, formatClock } from '../shared/format';
-import type { CatAccessory, CatBreed, CatMood, CatPersona, CatPosition, GiftKind, OverlayActionMessage, OverlayPushMessage } from '../shared/types';
+import type { CatAccessory, CatBreed, CatExpression, CatMood, CatPersona, CatPosition, GiftKind, OverlayActionMessage, OverlayPushMessage } from '../shared/types';
 import { ICONS } from './cat-svg';
 import catCss from './cat.css?inline';
 import { buildBlanketSvg, buildDeskLampSvg, buildEveningMugSvg, buildGiftSvg, buildProceduralDefsSvg, buildToySvg } from './cozy-assets';
 import { setFocusLensActive } from './focus-lens';
-import { playBoop, playCelebrateChime, playKeyTap, playMeow, playMeowPair, playPurr, playSnackCrunch, playSoftBap, playWarningChirp, playYarnPop, unlockAudio } from './sound';
+import { launchBubblePop, launchHighFive, launchPeekaboo, type PlayActivityCallbacks } from './play-activities';
+import { playBoop, playCelebrateChime, playKeyTap, playMeow, playMeowPair, playPurr, playSnackCrunch, playSoftBap, playWarningChirp, playYarnPop, setSfxVolume, unlockAudio } from './sound';
 
 export interface ExcuseResponse {
   ok: boolean;
@@ -51,6 +52,7 @@ export class PurrBapOverlay {
   private renderedPartnerKey = '';
   private roamTimer: number | null = null;
   private roamOffsetX = 0;
+  private autoPlayDeck: string[] = [];
   private stageHovered = false;
   private breathTimer: number | null = null;
   private toyRafId: number | null = null;
@@ -110,6 +112,34 @@ export class PurrBapOverlay {
       clearTimeout(id);
     }
     this.pendingTimers.clear();
+  }
+
+  private isSoundOn(): boolean {
+    return Boolean(this.currentState?.soundEnabled && !this.currentState?.quietMode);
+  }
+
+  private setExpression(expr: CatExpression, ms = 1800): void {
+    if (!this.root) return;
+    if (this.isBusyInterventionMood() && expr !== 'mischievous') return;
+    this.root.dataset.expr = expr;
+    if (expr === 'neutral' || ms <= 0) return;
+    this.scheduleTimer(() => {
+      if (this.root && this.root.dataset.expr === expr) {
+        this.root.dataset.expr = 'neutral';
+      }
+    }, ms);
+  }
+
+  private getActivityCallbacks(): PlayActivityCallbacks {
+    return {
+      setExpression: (expr, ms) => this.setExpression(expr, ms),
+      showLine: (kind) =>
+        this.showCheer(pickCompanionLine(kind, this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? '')),
+      spawnSparkles: () => this.spawnConfetti(),
+      isSoundEnabled: () => this.isSoundOn(),
+      scheduleTimer: (fn, ms) => this.scheduleTimer(fn, ms),
+      hasPartner: () => Boolean(this.partnerSlot && !this.partnerSlot.classList.contains('pb-hidden'))
+    };
   }
 
   private isBusyInterventionMood(): boolean {
@@ -194,6 +224,7 @@ export class PurrBapOverlay {
         <button class="pb-icon-btn" data-action="nap" data-tip="Nap" aria-label="Toggle nap">${ICONS.moon}</button>
         <button class="pb-icon-btn" data-action="minimize" data-tip="Minimize" aria-label="Minimize PurrBap">${ICONS.minimize}</button>
       </div>
+      <div class="pb-stage-platform" aria-hidden="true"></div>
       <div class="pb-breath-ring pb-hidden" aria-live="polite">Inhale</div>
       <div class="pb-toy-layer" aria-hidden="true"></div>
       <div class="pb-scroll-wrap">
@@ -265,7 +296,7 @@ export class PurrBapOverlay {
 
     const handlePartnerBump = () => {
       this.triggerPartnerNuzzle();
-      playMeowPair(Boolean(this.currentState?.soundEnabled));
+      playMeowPair(this.isSoundOn());
       this.showCheer(pickCompanionLine('petted', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
     };
     this.partnerSlot?.addEventListener('click', (e) => {
@@ -358,7 +389,7 @@ export class PurrBapOverlay {
       if (!dragging || !this.root) return;
       const dx = startX - e.clientX;
       const dy = startY - e.clientY;
-      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
       const leftMargin = this.currentState?.partnerCatEnabled !== false ? 260 : 190;
       const right = Math.max(24, Math.min(window.innerWidth - leftMargin, startRight + dx));
       const bottom = Math.max(12, Math.min(window.innerHeight - 210, startBottom + dy));
@@ -371,6 +402,8 @@ export class PurrBapOverlay {
       dragging = false;
       this.cachedStageRect = handle.getBoundingClientRect();
       if (!moved) {
+        const cheers: CatExpression[] = ['excited', 'proud', 'curious'];
+        this.setExpression(cheers[Math.floor(Math.random() * cheers.length)], 1600);
         this.showCheer();
         return;
       }
@@ -440,7 +473,7 @@ export class PurrBapOverlay {
       void (yarn as HTMLElement).getBoundingClientRect();
       yarn.classList.add('pb-rolling');
     }
-    playYarnPop(Boolean(this.currentState?.soundEnabled));
+    playYarnPop(this.isSoundOn());
     this.showCheer(pickCompanionLine('hangout', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
     if (notify) this.callbacks.onPlayYarn();
   }
@@ -494,7 +527,7 @@ export class PurrBapOverlay {
     this.root.dataset.partner = '';
     void this.root.offsetWidth;
     this.root.dataset.partner = 'fight';
-    const soundOn = Boolean(this.currentState?.soundEnabled);
+    const soundOn = this.isSoundOn();
     // Beat 1: crouch anticipation growl -> Beat 2: clash bap + angry meow -> Beat 3: flurry -> Beat 5: peace hug
     playMeow(soundOn, 'angry', 0.88);
     this.scheduleTimer(() => playSoftBap(soundOn), 360);
@@ -526,6 +559,21 @@ export class PurrBapOverlay {
     }
   }
 
+  private nextAutoActivity(partnerVisible: boolean, roamingEnabled: boolean): string {
+    if (this.autoPlayDeck.length === 0) {
+      const base = ['toy', 'highfive', 'peekaboo', 'bubbles'];
+      if (partnerVisible) base.push('playfight', 'nuzzle');
+      if (roamingEnabled) base.push('stroll');
+      // Fisher-Yates shuffle so every single game plays regularly without repeats
+      for (let i = base.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [base[i], base[j]] = [base[j], base[i]];
+      }
+      this.autoPlayDeck = base;
+    }
+    return this.autoPlayDeck.pop() ?? 'toy';
+  }
+
   private startRoamLoop(): void {
     if (this.roamTimer !== null || document.hidden) return;
     this.roamTimer = window.setInterval(() => {
@@ -534,13 +582,12 @@ export class PurrBapOverlay {
       const mood = this.root.dataset.mood ?? 'studying';
       if (mood === 'napping' || mood === 'warning' || mood === 'swatting' || mood === 'staring' || mood === 'minimized') return;
       if (this.breathRing && !this.breathRing.classList.contains('pb-hidden')) return;
-      if (this.root.dataset.partner === 'fight' || this.toyRafId !== null) return;
+      if (this.root.dataset.partner === 'fight' || this.root.dataset.activity || this.root.dataset.peekaboo || this.toyRafId !== null) return;
 
       const partnerVisible = Boolean(this.partnerSlot && !this.partnerSlot.classList.contains('pb-hidden'));
-      const roll = Math.random();
+      const act = this.nextAutoActivity(partnerVisible, Boolean(this.currentState.roamingEnabled));
 
-      // Autonomous cozy life: play with active toy (no free XP/treats), play-fight, nuzzle, or stroll
-      if (roll < 0.35) {
+      if (act === 'toy') {
         const toy = this.currentState.activeToy ?? 'yarn';
         if (toy === 'butterfly' || toy === 'feather') {
           this.launchMicroToy(toy);
@@ -549,13 +596,23 @@ export class PurrBapOverlay {
         }
         return;
       }
-
-      if (partnerVisible && roll < 0.65) {
+      if (act === 'highfive' && this.toyLayer) {
+        launchHighFive(this.root, this.toyLayer, this.getActivityCallbacks());
+        return;
+      }
+      if (act === 'peekaboo' && this.toyLayer) {
+        launchPeekaboo(this.root, this.toyLayer, this.getActivityCallbacks());
+        return;
+      }
+      if (act === 'bubbles' && this.toyLayer) {
+        launchBubblePop(this.root, this.toyLayer, this.getActivityCallbacks());
+        return;
+      }
+      if (act === 'playfight' && partnerVisible) {
         this.triggerPlayFight();
         return;
       }
-
-      if (partnerVisible && roll < 0.8) {
+      if (act === 'nuzzle' && partnerVisible) {
         this.triggerPartnerNuzzle();
         return;
       }
@@ -579,7 +636,7 @@ export class PurrBapOverlay {
       this.scheduleTimer(() => {
         if (this.root) this.root.dataset.walking = '';
       }, 2100);
-    }, 14000);
+    }, 12000);
   }
 
   private playGesture(gesture: 'boop' | 'happy' | 'wake', ms = 750): void {
@@ -599,17 +656,19 @@ export class PurrBapOverlay {
 
   private triggerFeedReaction(notify = false): void {
     if (!this.root || this.isBusyInterventionMood()) return;
+    this.setExpression('excited', 1700);
     this.playGesture('happy', 1700);
     this.spawnConfetti();
-    playSnackCrunch(Boolean(this.currentState?.soundEnabled));
+    playSnackCrunch(this.isSoundOn());
     this.showCheer(pickCompanionLine('fed', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
     if (notify) this.callbacks.onFeedCat();
   }
 
   private triggerBoopReaction(notify = false): void {
     if (!this.root || this.isBusyInterventionMood()) return;
+    this.setExpression('surprised', 700);
     this.playGesture('boop', 520);
-    playBoop(Boolean(this.currentState?.soundEnabled));
+    playBoop(this.isSoundOn());
     this.showCheer(pickCompanionLine('booped', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
     if (notify) this.callbacks.onBoopCat();
   }
@@ -621,7 +680,7 @@ export class PurrBapOverlay {
       this.root.dataset.mood = this.defaultRestMood();
       this.lastActivityAt = Date.now();
       this.playGesture('wake', 700);
-      playMeow(Boolean(this.currentState?.soundEnabled), 'cute', 1.04);
+      playMeow(this.isSoundOn(), 'cute', 1.04);
       this.showCheer(pickCompanionLine('wake', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
     } else {
       this.root.dataset.mood = 'napping';
@@ -709,14 +768,14 @@ export class PurrBapOverlay {
       if (!this.root || this.root.dataset.partner === 'fight') return;
       this.root.dataset.gesture = who;
       if (who === 'bonk') {
-        const soundOn = Boolean(this.currentState?.soundEnabled);
+        const soundOn = this.isSoundOn();
         this.scheduleTimer(() => {
           playSoftBap(soundOn);
           playBoop(soundOn);
         }, 420);
         this.showCheer(pickCompanionLine('bonk', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
       } else {
-        playBoop(Boolean(this.currentState?.soundEnabled));
+        playBoop(this.isSoundOn());
       }
       this.scheduleTimer(() => {
         if (this.root && this.root.dataset.gesture === who) {
@@ -774,7 +833,7 @@ export class PurrBapOverlay {
       }
     };
     this.toyRafId = requestAnimationFrame(frame);
-    playYarnPop(Boolean(this.currentState?.soundEnabled));
+    playYarnPop(this.isSoundOn());
   }
 
   private showGiftCard(kind: GiftKind, text?: string): void {
@@ -831,9 +890,17 @@ export class PurrBapOverlay {
     } else if (action === 'feather') {
       if (this.currentState) this.currentState.activeToy = 'feather';
       this.launchMicroToy('feather');
+    } else if (action === 'highfive' && this.toyLayer && this.root) {
+      launchHighFive(this.root, this.toyLayer, this.getActivityCallbacks());
+    } else if (action === 'peekaboo' && this.toyLayer && this.root) {
+      launchPeekaboo(this.root, this.toyLayer, this.getActivityCallbacks());
+    } else if (action === 'bubbles' && this.toyLayer && this.root) {
+      launchBubblePop(this.root, this.toyLayer, this.getActivityCallbacks());
     } else if (action === 'breathe') {
+      this.setExpression('comforting', 22000);
       this.startBreathingSession(true);
     } else if (action === 'gift') {
+      this.setExpression('proud', 2600);
       this.showGiftCard(giftKind ?? pickRandomGift(), text);
     } else if (action === 'feed') {
       this.triggerFeedReaction(false);
@@ -843,17 +910,21 @@ export class PurrBapOverlay {
       this.triggerNapToggle();
     } else if (action === 'mood-good') {
       this.root.dataset.comfort = 'false';
+      this.setExpression('excited', 1800);
       this.playGesture('happy', 1700);
       this.spawnConfetti();
       this.showCheer(getFeelingLine('good', this.currentState?.companionLang ?? 'en'));
     } else if (action === 'mood-tired') {
       this.root.dataset.comfort = 'true';
+      this.setExpression('comforting', 3200);
       this.showCheer(getFeelingLine('tired', this.currentState?.companionLang ?? 'en'));
     } else if (action === 'mood-low') {
       this.root.dataset.comfort = 'true';
+      this.setExpression('comforting', 3200);
       this.showCheer(getFeelingLine('low', this.currentState?.companionLang ?? 'en'));
     } else if (action === 'mood-stressed') {
       this.root.dataset.comfort = 'true';
+      this.setExpression('comforting', 22000);
       this.showCheer(getFeelingLine('stressed', this.currentState?.companionLang ?? 'en'));
       this.startBreathingSession(true);
     } else if (action === 'cheer') {
@@ -873,8 +944,8 @@ export class PurrBapOverlay {
     const prevMood = this.root.dataset.mood ?? this.defaultRestMood();
     this.root.dataset.mood = 'petted';
     this.triggerPartnerNuzzle();
-    playPurr(Boolean(this.currentState?.soundEnabled));
-    this.scheduleTimer(() => playMeowPair(Boolean(this.currentState?.soundEnabled)), 180);
+    playPurr(this.isSoundOn());
+    this.scheduleTimer(() => playMeowPair(this.isSoundOn()), 180);
     this.showCheer(pickCompanionLine('petted', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
     if (notify) this.callbacks.onPetCat();
     this.scheduleTimer(() => {
@@ -890,6 +961,7 @@ export class PurrBapOverlay {
 
     this.clearActionTimers();
     this.currentState = msg;
+    setSfxVolume(msg.sfxVolume ?? 0.85);
 
     this.root.style.right = `${msg.position.right}px`;
     this.root.style.bottom = `${msg.position.bottom}px`;
@@ -952,13 +1024,13 @@ export class PurrBapOverlay {
     this.startClockLoop();
     this.startBlinkLoop();
 
-    if (msg.mood === 'warning' && msg.warning) {
-      playWarningChirp(msg.soundEnabled);
+    if (this.currentState?.mood === 'warning' && msg.warning) {
+      playWarningChirp(this.isSoundOn());
       this.renderWarningBubble(msg.warning);
     } else if (msg.mood === 'swatting' && msg.warning) {
       this.bubble.classList.add('pb-hidden');
       this.launchFullScreenSwat(msg.breed);
-      playSoftBap(msg.soundEnabled);
+      playSoftBap(this.isSoundOn());
       const { hostname, reason, url, title } = msg.warning;
       this.swatTimer = window.setTimeout(() => {
         this.removeSwatLayer();
@@ -971,7 +1043,7 @@ export class PurrBapOverlay {
       }, 2600);
     } else if (msg.mood === 'celebrate') {
       this.bubble.classList.add('pb-hidden');
-      playCelebrateChime(msg.soundEnabled);
+      playCelebrateChime(this.isSoundOn());
       this.spawnConfetti();
       this.showCheer(getCelebrateLine(msg.companionLang));
       this.stareTimer = window.setTimeout(() => {
@@ -1032,7 +1104,7 @@ export class PurrBapOverlay {
 
     this.bubble.querySelector('[data-action="park-break"]')?.addEventListener('click', () => {
       this.clearActionTimers();
-      playSoftBap(Boolean(this.currentState?.soundEnabled));
+      playSoftBap(this.isSoundOn());
       this.callbacks.onParkTab(warning.url, warning.title, warning.hostname, warning.reason);
     });
 
@@ -1144,7 +1216,7 @@ export class PurrBapOverlay {
     this.bubble.classList.add('pb-hidden');
     this.root.dataset.mood = 'swatting';
     this.launchFullScreenSwat(this.currentState?.breed ?? 'calico');
-    playSoftBap(Boolean(this.currentState?.soundEnabled));
+    playSoftBap(this.isSoundOn());
     this.swatTimer = window.setTimeout(() => {
       this.removeSwatLayer();
       this.callbacks.onWarningTimeout(hostname, reason, url, title);
@@ -1246,6 +1318,11 @@ export class PurrBapOverlay {
         'transform',
         `translate(${gaze.head.x.toFixed(2)} ${gaze.head.y.toFixed(2)}) rotate(${gaze.headRotateDeg.toFixed(2)} 109 105)`
       );
+      if (this.scrollWrap) {
+        const tiltY = Math.max(-4, Math.min(4, gaze.head.x * 1.4));
+        const tiltX = Math.max(-3, Math.min(3, -gaze.head.y * 1.4));
+        this.scrollWrap.style.transform = `rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`;
+      }
       this.cachedMiniMouse?.setAttribute(
         'transform',
         `translate(${(36 + gaze.mouse.x).toFixed(2)} ${(162 + gaze.mouse.y).toFixed(2)})`
@@ -1312,7 +1389,7 @@ export class PurrBapOverlay {
     }
 
     const now = Date.now();
-    if (now - this.lastKeySoundAt > 85 && this.currentState?.soundEnabled) {
+    if (now - this.lastKeySoundAt > 85 && this.isSoundOn()) {
       this.lastKeySoundAt = now;
       playKeyTap(true, this.currentState?.typingSound ?? 'thock');
     }

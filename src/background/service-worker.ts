@@ -154,6 +154,8 @@ function buildBaseOverlay(
     minimized: settings.catMinimized,
     position: settings.catPosition,
     soundEnabled: settings.soundEnabled,
+    quietMode: settings.quietMode,
+    sfxVolume: settings.sfxVolume,
     typingSound: settings.typingSound,
     soundscape: settings.soundscape,
     activeToy
@@ -209,6 +211,10 @@ function sanitizeSettingsPatch(rawPatch: unknown): Partial<Settings> {
     out.strictness = p.strictness as Settings['strictness'];
   }
   if (typeof p.soundEnabled === 'boolean') out.soundEnabled = p.soundEnabled;
+  if (typeof p.quietMode === 'boolean') out.quietMode = p.quietMode;
+  if (typeof p.sfxVolume === 'number' && Number.isFinite(p.sfxVolume)) {
+    out.sfxVolume = Math.max(0, Math.min(1, p.sfxVolume));
+  }
   if (typeof p.typingSound === 'string' && VALID_TYPING_SOUNDS.has(p.typingSound)) {
     out.typingSound = p.typingSound as Settings['typingSound'];
   }
@@ -478,7 +484,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   ]);
   scheduleWellnessAlarm(settings);
 
-  if (settings.soundscape !== 'off' && settings.soundscapeVolume > 0.005) {
+  if (!settings.quietMode && settings.soundscape !== 'off' && settings.soundscapeVolume > 0.005) {
     await offscreenManager.setSoundscape(settings.soundscape, settings.soundscapeVolume);
   }
 });
@@ -506,7 +512,7 @@ chrome.runtime.onStartup.addListener(async () => {
   scheduleWellnessAlarm(settings);
 
   // Restore ambient soundscape audio if user left it active before restarting browser
-  if (settings.soundscape !== 'off' && settings.soundscapeVolume > 0.005) {
+  if (!settings.quietMode && settings.soundscape !== 'off' && settings.soundscapeVolume > 0.005) {
     await offscreenManager.setSoundscape(settings.soundscape, settings.soundscapeVolume);
   }
 });
@@ -798,6 +804,13 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
         if (cleanPatch.wellnessNudgesEnabled !== undefined) {
           scheduleWellnessAlarm(next);
         }
+        if (cleanPatch.quietMode !== undefined) {
+          if (next.quietMode) {
+            await offscreenManager.setSoundscape('off', 0);
+          } else if (next.soundscape !== 'off' && next.soundscapeVolume > 0.005) {
+            await offscreenManager.setSoundscape(next.soundscape, next.soundscapeVolume);
+          }
+        }
         const session = await loadSession();
         await broadcastOverlay(session, next);
         return { ok: true, settings: next };
@@ -1042,7 +1055,7 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
         let giftText: string | undefined;
 
         const nextHabit = await updateHabit((habit) => {
-          if (rawMessage.action === 'pet' || rawMessage.action === 'yarn' || rawMessage.action === 'butterfly' || rawMessage.action === 'feather') {
+          if (rawMessage.action === 'pet' || rawMessage.action === 'yarn' || rawMessage.action === 'butterfly' || rawMessage.action === 'feather' || rawMessage.action === 'highfive' || rawMessage.action === 'peekaboo' || rawMessage.action === 'bubbles') {
             const res = awardHangoutInteraction(habit);
             earnedTreat = res.earnedTreat;
             return res.habit;
@@ -1083,7 +1096,10 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
           soundscapeVolume: safeVol
         }));
         const session = await loadSession();
-        await offscreenManager.setSoundscape(settings.soundscape, settings.soundscapeVolume);
+        await offscreenManager.setSoundscape(
+          settings.quietMode ? 'off' : settings.soundscape,
+          settings.quietMode ? 0 : settings.soundscapeVolume
+        );
         await broadcastOverlay(session, settings);
         return { ok: true, settings };
       }

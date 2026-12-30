@@ -123,7 +123,11 @@ const popupBondLabel = document.getElementById('popup-bond-label')!;
 const accRow = document.getElementById('popup-acc-row')!;
 
 const soundToggle = document.getElementById('sound-toggle') as HTMLInputElement;
+const quietToggle = document.getElementById('quiet-toggle') as HTMLInputElement;
 const lensToggle = document.getElementById('lens-toggle') as HTMLInputElement;
+const playHighfiveBtn = document.getElementById('play-highfive-btn')!;
+const playPeekabooBtn = document.getElementById('play-peekaboo-btn')!;
+const playBubblesBtn = document.getElementById('play-bubbles-btn')!;
 const aiPill = document.getElementById('ai-pill')!;
 const aiPillText = document.getElementById('ai-pill-text')!;
 
@@ -370,6 +374,7 @@ function render(): void {
   statPasses.textContent = String(stats.excusesGranted);
 
   soundToggle.checked = settings.soundEnabled;
+  quietToggle.checked = Boolean(settings.quietMode);
   lensToggle.checked = settings.focusLensEnabled;
   popupPartnerToggle.checked = settings.partnerCatEnabled;
 
@@ -490,6 +495,24 @@ homeToyBtn.addEventListener('click', async () => {
 homeBreatheBtn.addEventListener('click', async () => {
   await send({ type: 'TRIGGER_OVERLAY_ACTION', action: 'breathe' });
   showHomeFeedback('Breathing together on your active tab.');
+});
+
+playHighfiveBtn.addEventListener('click', async () => {
+  await send({ type: 'TRIGGER_OVERLAY_ACTION', action: 'highfive' });
+  showHomeFeedback('Tap the raised paw on your active tab!');
+  await refresh();
+});
+
+playPeekabooBtn.addEventListener('click', async () => {
+  await send({ type: 'TRIGGER_OVERLAY_ACTION', action: 'peekaboo' });
+  showHomeFeedback('Peekaboo started on your active tab.');
+  await refresh();
+});
+
+playBubblesBtn.addEventListener('click', async () => {
+  await send({ type: 'TRIGGER_OVERLAY_ACTION', action: 'bubbles' });
+  showHomeFeedback('Pop the floating bubbles on your active tab.');
+  await refresh();
 });
 
 for (const btn of feelingBtns) {
@@ -714,6 +737,11 @@ clearParkedBtn.addEventListener('click', async () => {
 
 soundToggle.addEventListener('change', async () => {
   await send({ type: 'UPDATE_SETTINGS', patch: { soundEnabled: soundToggle.checked } });
+});
+
+quietToggle.addEventListener('change', async () => {
+  await send({ type: 'UPDATE_SETTINGS', patch: { quietMode: quietToggle.checked } });
+  showHomeFeedback(quietToggle.checked ? 'Quiet mode on (all audio muted).' : 'Quiet mode off.');
 });
 
 lensToggle.addEventListener('change', async () => {

@@ -1,11 +1,16 @@
 import type { TypingSoundStyle } from '../shared/types';
 
 let audioCtx: AudioContext | null = null;
+let sfxMasterGain: GainNode | null = null;
+let sfxVolumeLevel = 0.85;
 
 function getCtx(): AudioContext | null {
   if (typeof AudioContext === 'undefined') return null;
   if (!audioCtx) {
     audioCtx = new AudioContext();
+    sfxMasterGain = audioCtx.createGain();
+    sfxMasterGain.gain.value = sfxVolumeLevel;
+    sfxMasterGain.connect(audioCtx.destination);
   }
   if (audioCtx.state === 'suspended') {
     audioCtx.resume().catch(() => {
@@ -15,8 +20,19 @@ function getCtx(): AudioContext | null {
   return audioCtx;
 }
 
+function getOut(ctx: AudioContext): AudioNode {
+  return sfxMasterGain ?? ctx.destination;
+}
+
+export function setSfxVolume(volume: number): void {
+  sfxVolumeLevel = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.85));
+  if (sfxMasterGain && audioCtx) {
+    sfxMasterGain.gain.setTargetAtTime(sfxVolumeLevel, audioCtx.currentTime, 0.04);
+  }
+}
+
 export function unlockAudio(enabled = true): void {
-  if (!enabled) return;
+  if (!enabled || sfxVolumeLevel <= 0.005) return;
   getCtx();
 }
 
@@ -36,7 +52,7 @@ export function playSoftBap(enabled: boolean): void {
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
   osc.start(now);
   osc.stop(now + 0.14);
 }
@@ -57,7 +73,7 @@ export function playWarningChirp(enabled: boolean): void {
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
   osc.start(now);
   osc.stop(now + 0.13);
 }
@@ -101,7 +117,7 @@ export function playKeyTap(enabled: boolean, style: TypingSoundStyle = 'thock'):
     fundGain.gain.linearRampToValueAtTime(0.075, now + 0.008);
     fundGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
     fund.connect(fundGain);
-    fundGain.connect(ctx.destination);
+    fundGain.connect(getOut(ctx));
     fund.start(now);
     fund.stop(now + 0.22);
 
@@ -112,7 +128,7 @@ export function playKeyTap(enabled: boolean, style: TypingSoundStyle = 'thock'):
     overGain.gain.setValueAtTime(0.018, now);
     overGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
     over.connect(overGain);
-    overGain.connect(ctx.destination);
+    overGain.connect(getOut(ctx));
     over.start(now);
     over.stop(now + 0.07);
     return;
@@ -131,7 +147,7 @@ export function playKeyTap(enabled: boolean, style: TypingSoundStyle = 'thock'):
     snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
     snap.connect(snapFilter);
     snapFilter.connect(snapGain);
-    snapGain.connect(ctx.destination);
+    snapGain.connect(getOut(ctx));
     snap.start(now);
 
     const tine = ctx.createOscillator();
@@ -142,7 +158,7 @@ export function playKeyTap(enabled: boolean, style: TypingSoundStyle = 'thock'):
     tineGain.gain.setValueAtTime(0.032, now);
     tineGain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
     tine.connect(tineGain);
-    tineGain.connect(ctx.destination);
+    tineGain.connect(getOut(ctx));
     tine.start(now);
     tine.stop(now + 0.032);
     return;
@@ -160,7 +176,7 @@ export function playKeyTap(enabled: boolean, style: TypingSoundStyle = 'thock'):
   noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
   noise.connect(filter);
   filter.connect(noiseGain);
-  noiseGain.connect(ctx.destination);
+  noiseGain.connect(getOut(ctx));
   noise.start(now);
 
   // Warm soft mechanical "thock" body
@@ -172,7 +188,7 @@ export function playKeyTap(enabled: boolean, style: TypingSoundStyle = 'thock'):
   thockGain.gain.setValueAtTime(0.055, now);
   thockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
   thock.connect(thockGain);
-  thockGain.connect(ctx.destination);
+  thockGain.connect(getOut(ctx));
   thock.start(now);
   thock.stop(now + 0.034);
 }
@@ -206,7 +222,7 @@ export function playPurr(enabled: boolean): void {
   lfoGain.connect(gain.gain);
   carrier.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
 
   carrier.start(now);
   lfo.start(now);
@@ -231,7 +247,7 @@ export function playCelebrateChime(enabled: boolean): void {
     gain.gain.linearRampToValueAtTime(0.11, t + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(getOut(ctx));
     osc.start(t);
     osc.stop(t + 0.38);
   });
@@ -251,7 +267,7 @@ export function playYarnPop(enabled: boolean): void {
   gain.gain.setValueAtTime(0.09, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
   osc.start(now);
   osc.stop(now + 0.11);
 }
@@ -272,7 +288,7 @@ export function playBoop(enabled: boolean): void {
   gain.gain.linearRampToValueAtTime(0.085, now + 0.015);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
   osc.start(now);
   osc.stop(now + 0.12);
 }
@@ -296,7 +312,7 @@ export function playSnackCrunch(enabled: boolean): void {
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(getOut(ctx));
     src.start(t);
   });
 }
@@ -374,7 +390,7 @@ function synthMeowVoice(
   formant1.connect(mix);
   formant2.connect(mix);
   mix.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
 
   osc.start(startAt);
   osc.stop(startAt + dur + 0.05);
@@ -385,6 +401,60 @@ export function playMeow(enabled: boolean, variant: 'cute' | 'angry' = 'cute', p
   const ctx = getCtx();
   if (!ctx) return;
   synthMeowVoice(ctx, ctx.currentTime, variant, pitchScale);
+}
+
+export function playBubblePop(enabled: boolean): void {
+  if (!enabled || sfxVolumeLevel <= 0.005) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  const base = 480 + Math.random() * 260;
+  osc.frequency.setValueAtTime(base, now);
+  osc.frequency.exponentialRampToValueAtTime(base * 1.9, now + 0.055);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.09, now + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+  osc.connect(gain);
+  gain.connect(getOut(ctx));
+  osc.start(now);
+  osc.stop(now + 0.085);
+}
+
+export function playHighFive(enabled: boolean): void {
+  if (!enabled || sfxVolumeLevel <= 0.005) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  // Crisp soft slap + bright cheerful ping
+  const snap = ctx.createBufferSource();
+  snap.buffer = getClickNoiseBuffer(ctx);
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(1900, now);
+  bp.Q.setValueAtTime(1.2, now);
+  const sg = ctx.createGain();
+  sg.gain.setValueAtTime(0.11, now);
+  sg.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+  snap.connect(bp);
+  bp.connect(sg);
+  sg.connect(getOut(ctx));
+  snap.start(now);
+
+  const chime = ctx.createOscillator();
+  const cg = ctx.createGain();
+  chime.type = 'triangle';
+  chime.frequency.setValueAtTime(659.25, now + 0.02);
+  chime.frequency.exponentialRampToValueAtTime(987.77, now + 0.1);
+  cg.gain.setValueAtTime(0.001, now + 0.02);
+  cg.gain.linearRampToValueAtTime(0.095, now + 0.04);
+  cg.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+  chime.connect(cg);
+  cg.connect(getOut(ctx));
+  chime.start(now + 0.02);
+  chime.stop(now + 0.26);
 }
 
 export function playMeowPair(enabled: boolean): void {

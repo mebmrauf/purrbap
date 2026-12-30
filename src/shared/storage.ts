@@ -126,6 +126,12 @@ export async function loadSettings(): Promise<Settings> {
     defaultDurationMinutes: clampInt(stored?.defaultDurationMinutes, 1, 180, defaults.defaultDurationMinutes),
     defaultBreakMinutes: clampInt(stored?.defaultBreakMinutes, 1, 60, defaults.defaultBreakMinutes),
     excusePassMinutes: clampInt(stored?.excusePassMinutes, 1, 15, defaults.excusePassMinutes),
+    soundEnabled: stored?.soundEnabled ?? defaults.soundEnabled,
+    quietMode: Boolean(stored?.quietMode),
+    sfxVolume:
+      typeof stored?.sfxVolume === 'number' && Number.isFinite(stored.sfxVolume)
+        ? Math.max(0, Math.min(1, stored.sfxVolume))
+        : defaults.sfxVolume,
     soundscape,
     soundscapeVolume:
       typeof stored?.soundscapeVolume === 'number' && Number.isFinite(stored.soundscapeVolume)

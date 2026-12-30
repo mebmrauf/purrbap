@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { buildWhiskerLetter, getBondInfo, getBreakRitualLine, getCareMoodLabel, getCelebrateLine, getDayGreeting, getDayMood, getFeelingLine, getGiftLine, pickCompanionLine, pickRandomGift } from '../src/shared/companion';
-import { createDefaultHabit, createDefaultStats } from '../src/shared/constants';
+import {
+  buildWhiskerLetter,
+  getBondInfo,
+  getBreakRitualLine,
+  getCareMoodLabel,
+  getCelebrateLine,
+  getDayGreeting,
+  getDayMood,
+  getFeelingLine,
+  getGiftLine,
+  pickCompanionLine,
+  pickRandomGift
+} from '../src/shared/companion';
+import { createDefaultHabit, createDefaultSettings, createDefaultStats } from '../src/shared/constants';
 
 describe('PurrBap companion features', () => {
   it('computes gentle bond levels without negative values', () => {
@@ -52,5 +64,18 @@ describe('PurrBap companion features', () => {
       expect(buildWhiskerLetter(createDefaultHabit(), createDefaultStats(), 'Puchka', lang)).toContain('Puchka');
     }
     expect(['crane', 'leaf', 'flower', 'cookie']).toContain(pickRandomGift());
+  });
+
+  it('returns localized lines for Phase 1 play activities and defaults quietMode off', () => {
+    for (const lang of ['en', 'banglish', 'bn'] as const) {
+      for (const kind of ['highfive', 'peekaboo', 'bubbles'] as const) {
+        const line = pickCompanionLine(kind, lang, 'Milo');
+        expect(line.length).toBeGreaterThan(4);
+      }
+    }
+    const defaults = createDefaultSettings();
+    expect(defaults.quietMode).toBe(false);
+    expect(defaults.sfxVolume).toBeGreaterThan(0);
+    expect(defaults.sfxVolume).toBeLessThanOrEqual(1);
   });
 });

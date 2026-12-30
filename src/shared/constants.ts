@@ -246,6 +246,8 @@ export function createDefaultSettings(): Settings {
     settingsVersion: SETTINGS_VERSION,
     strictness: 'balanced',
     soundEnabled: true,
+    quietMode: false,
+    sfxVolume: 0.85,
     typingSound: 'thock',
     showWhenIdle: true,
     wellnessNudgesEnabled: true,

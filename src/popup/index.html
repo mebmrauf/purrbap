@@ -110,6 +110,12 @@
             <button type="button" class="feeling-chip" aria-pressed="false" data-feeling="stressed">Stressed</button>
             <button type="button" class="feeling-chip" aria-pressed="false" data-feeling="low">Low</button>
           </div>
+          <div class="feeling-row" role="group" aria-label="Quick play activities">
+            <span class="feeling-label">Games</span>
+            <button type="button" class="feeling-chip" id="play-highfive-btn">High-five</button>
+            <button type="button" class="feeling-chip" id="play-peekaboo-btn">Peekaboo</button>
+            <button type="button" class="feeling-chip" id="play-bubbles-btn">Bubbles</button>
+          </div>
           <p class="home-feedback hidden" id="home-feedback" role="status" aria-live="polite"></p>
         </section>
 
@@ -351,8 +357,12 @@
             <span>SFX</span>
           </label>
           <label class="switch-label">
+            <input type="checkbox" id="quiet-toggle" />
+            <span>Quiet</span>
+          </label>
+          <label class="switch-label">
             <input type="checkbox" id="lens-toggle" />
-            <span>Focus lens</span>
+            <span>Lens</span>
           </label>
         </div>
         <span class="engine-pill" id="ai-pill">

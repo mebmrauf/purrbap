@@ -1,4 +1,4 @@
-import { playKeyTap, playPurr, unlockAudio } from '../content/sound';
+import { playKeyTap, playPurr, setSfxVolume, unlockAudio } from '../content/sound';
 import { buildCatSvg } from '../shared/cat-profiles';
 import { getDayGreeting, pickCompanionLine } from '../shared/companion';
 import { SEARCH_ENGINE_URLS } from '../shared/constants';
@@ -56,7 +56,8 @@ async function load(): Promise<void> {
   }
   if (!snapshot) return;
   const { session, settings, stats, habit } = snapshot;
-  soundEnabled = settings.soundEnabled;
+  soundEnabled = settings.soundEnabled && !settings.quietMode;
+  setSfxVolume(settings.sfxVolume ?? 0.85);
   typingSound = settings.typingSound;
   searchEngine = settings.searchEngine ?? 'duckduckgo';
   catName = settings.catName;
