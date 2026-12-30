@@ -126,16 +126,37 @@ if (!win.__purrbapLoaded) {
     }
   });
 
-  // Privacy-safe typing pulse: NEVER reads or stores event.key characters
+  // Live cursor-tracking eyes & mini mouse (rAF throttled, passive, pauses when tab hidden)
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      if (document.hidden) return;
+      overlay.trackPointer(e.clientX, e.clientY);
+    },
+    { passive: true, capture: true }
+  );
+
+  // Privacy-safe typing pulse: NEVER stores, logs, or sends typed characters
   let lastPulseAt = 0;
+  function safeKeyLabel(e: KeyboardEvent): string {
+    const active = document.activeElement as HTMLInputElement | null;
+    if (active && active.type === 'password') return 'key';
+    if (e.key === ' ') return 'space';
+    if (e.key === 'Enter') return 'return';
+    if (e.key === 'Backspace') return 'back';
+    if (e.key === 'Tab') return 'tab';
+    if (e.key === 'Shift') return 'shift';
+    return 'tap';
+  }
+
   document.addEventListener(
     'keydown',
-    () => {
+    (e) => {
       if (document.hidden) return;
       const now = Date.now();
-      if (now - lastPulseAt < 75) return;
+      if (now - lastPulseAt < 70) return;
       lastPulseAt = now;
-      overlay.pulseTyping();
+      overlay.pulseTyping(safeKeyLabel(e));
     },
     { passive: true, capture: true }
   );

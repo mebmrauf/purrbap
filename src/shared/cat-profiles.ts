@@ -318,7 +318,7 @@ export function buildCatSvg(
   const interactiveParts = interactive
     ? `
       <!-- Mini mouse -->
-      <g transform="translate(36, 162)">
+      <g class="pb-mini-mouse" transform="translate(36, 162)">
         <ellipse cx="12" cy="11" rx="11" ry="7.5" fill="#F2E9DD" stroke="${b.outline}" stroke-width="1.9"/>
         <ellipse cx="12" cy="11" rx="7" ry="4" fill="#E47A67"/>
         <line x1="12" y1="3.5" x2="12" y2="9" stroke="${b.outline}" stroke-width="1.4"/>
@@ -416,10 +416,14 @@ export function buildCatSvg(
 
     <g class="pb-eyes">
       <g class="pb-eye-open">
-        <ellipse cx="94" cy="76" rx="5.2" ry="6" fill="${b.eyeColor}"/>
-        <circle cx="92.2" cy="73.5" r="1.9" fill="#FFFFFF"/>
-        <ellipse cx="124" cy="76" rx="5.2" ry="6" fill="${b.eyeColor}"/>
-        <circle cx="122.2" cy="73.5" r="1.9" fill="#FFFFFF"/>
+        <g class="pb-pupil-left">
+          <ellipse cx="94" cy="76" rx="5.2" ry="6" fill="${b.eyeColor}"/>
+          <circle cx="92.2" cy="73.5" r="1.9" fill="#FFFFFF"/>
+        </g>
+        <g class="pb-pupil-right">
+          <ellipse cx="124" cy="76" rx="5.2" ry="6" fill="${b.eyeColor}"/>
+          <circle cx="122.2" cy="73.5" r="1.9" fill="#FFFFFF"/>
+        </g>
         ${lashes}
       </g>
       <g class="pb-eye-sleep">
