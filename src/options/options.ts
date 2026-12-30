@@ -1,6 +1,7 @@
 import { BREED_LIST, CAT_BREEDS, CAT_PERSONAS, PERSONA_LIST, buildCatSvg } from '../shared/cat-profiles';
 import { getBondInfo } from '../shared/companion';
 import { ACCESSORY_COSTS } from '../shared/constants';
+import { normalizeHost } from '../shared/hash';
 import type { CatAccessory, CatBreed, CatPersona, CompanionLang, HabitData, PurrBapSnapshot, RuntimeRequest, Settings } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
@@ -8,6 +9,8 @@ function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
 }
 
 const savedPill = document.getElementById('saved-pill')!;
+const saveInlineMsg = document.getElementById('save-inline-msg')!;
+const toastEl = document.getElementById('toast')!;
 const allowHosts = document.getElementById('allow-hosts') as HTMLTextAreaElement;
 const blockHosts = document.getElementById('block-hosts') as HTMLTextAreaElement;
 const defaultDuration = document.getElementById('default-duration') as HTMLInputElement;
@@ -100,7 +103,7 @@ function renderWardrobe(settings: Settings, habit: HabitData): void {
         renderWardrobe(currentSettings, currentHabit);
       }
       wardrobeMsg.textContent = `Updated accessory to ${ACCESSORY_COSTS[accessory].label}.`;
-      flashSaved();
+      flashSaved(`Accessory: ${ACCESSORY_COSTS[accessory].label}`);
     });
   });
 }
@@ -175,10 +178,14 @@ function renderCatStudio(settings: Settings): void {
     btn.addEventListener('click', async () => {
       if (!currentSettings) return;
       const persona = (btn as HTMLButtonElement).dataset.persona as CatPersona;
+      const prev = currentSettings.catPersona;
       currentSettings.catPersona = persona;
       renderCatStudio(currentSettings);
-      await send({ type: 'UPDATE_SETTINGS', patch: { catPersona: persona } });
-      flashSaved();
+      const ok = await patchSettings({ catPersona: persona }, 'Cat vibe saved');
+      if (!ok && currentSettings) {
+        currentSettings.catPersona = prev;
+        renderCatStudio(currentSettings);
+      }
     });
   });
 
@@ -186,10 +193,14 @@ function renderCatStudio(settings: Settings): void {
     btn.addEventListener('click', async () => {
       if (!currentSettings) return;
       const breed = (btn as HTMLButtonElement).dataset.breed as CatBreed;
+      const prev = currentSettings.catBreed;
       currentSettings.catBreed = breed;
       renderCatStudio(currentSettings);
-      await send({ type: 'UPDATE_SETTINGS', patch: { catBreed: breed } });
-      flashSaved();
+      const ok = await patchSettings({ catBreed: breed }, 'Cat breed saved');
+      if (!ok && currentSettings) {
+        currentSettings.catBreed = prev;
+        renderCatStudio(currentSettings);
+      }
     });
   });
 }
@@ -199,9 +210,45 @@ if (typeof navMem === 'number' && navMem <= 2) {
   lowMemWarning.classList.remove('hidden');
 }
 
-function flashSaved(): void {
+let toastTimer: number | null = null;
+let savedBtnTimer: number | null = null;
+
+function flashSaved(message = 'Settings saved', isError = false): void {
+  savedPill.textContent = isError ? 'Save failed' : 'Saved';
+  savedPill.classList.toggle('err', isError);
   savedPill.classList.remove('hidden');
-  setTimeout(() => savedPill.classList.add('hidden'), 1800);
+
+  saveInlineMsg.textContent = message;
+  saveInlineMsg.className = `save-inline-msg ${isError ? 'err' : 'ok'}`;
+
+  toastEl.textContent = message;
+  toastEl.className = `toast ${isError ? 'err' : 'ok'}`;
+
+  if (toastTimer !== null) clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    savedPill.classList.add('hidden');
+    toastEl.classList.add('hidden');
+    saveInlineMsg.textContent = '';
+  }, 2400);
+}
+
+async function patchSettings(patch: Partial<Settings>, message = 'Settings saved'): Promise<boolean> {
+  try {
+    const res = await send<{ ok: boolean; error?: string; settings?: Settings }>({
+      type: 'UPDATE_SETTINGS',
+      patch
+    });
+    if (!res?.ok) {
+      flashSaved(res?.error || 'Could not save settings. Please try again.', true);
+      return false;
+    }
+    if (res.settings) currentSettings = res.settings;
+    flashSaved(message);
+    return true;
+  } catch {
+    flashSaved('Extension disconnected. Reload the page and try again.', true);
+    return false;
+  }
 }
 
 function renderAi(settings: Settings): void {
@@ -308,38 +355,98 @@ async function loadAll(): Promise<void> {
   renderHeatmap(snap.habit);
 }
 
-saveBtn.addEventListener('click', async () => {
-  const parseList = (raw: string) =>
-    raw
-      .split('\n')
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean);
+function collectFormPatch(): Partial<Settings> {
+  const parseHosts = (raw: string) =>
+    Array.from(
+      new Set(
+        raw
+          .split('\n')
+          .map((s) => normalizeHost(s))
+          .filter(Boolean)
+      )
+    );
 
-  await send({
-    type: 'UPDATE_SETTINGS',
-    patch: {
-      customAllowHosts: parseList(allowHosts.value),
-      customBlockHosts: parseList(blockHosts.value),
-      defaultDurationMinutes: Math.max(1, Math.min(180, Number(defaultDuration.value) || 50)),
-      defaultBreakMinutes: Math.max(1, Math.min(60, Number(defaultBreak.value) || 10)),
-      excusePassMinutes: Math.max(1, Math.min(15, Number(excuseMinutes.value) || 2)),
-      soundEnabled: soundEnabled.checked,
-      respectPinnedTabs: respectPinned.checked,
-      showWhenIdle: showIdle.checked,
-      autoPauseOnBlur: autoPauseBlur.checked,
-      catName: catNameInput.value.trim().slice(0, 24),
-      companionLang: (companionLangSelect.value as CompanionLang) || 'en',
-      geminiNanoEnabled: geminiNanoToggle.checked,
-      focusLensEnabled: focusLensToggle.checked
-    }
-  });
-  flashSaved();
+  const allowList = parseHosts(allowHosts.value);
+  const blockList = parseHosts(blockHosts.value);
+  const duration = Math.max(1, Math.min(180, Math.round(Number(defaultDuration.value) || 50)));
+  const brk = Math.max(1, Math.min(60, Math.round(Number(defaultBreak.value) || 10)));
+  const excuse = Math.max(1, Math.min(15, Math.round(Number(excuseMinutes.value) || 2)));
+
+  // Reflect normalized/clamped values directly in the UI so what you see matches storage
+  allowHosts.value = allowList.join('\n');
+  blockHosts.value = blockList.join('\n');
+  defaultDuration.value = String(duration);
+  defaultBreak.value = String(brk);
+  excuseMinutes.value = String(excuse);
+
+  return {
+    customAllowHosts: allowList,
+    customBlockHosts: blockList,
+    defaultDurationMinutes: duration,
+    defaultBreakMinutes: brk,
+    excusePassMinutes: excuse,
+    soundEnabled: soundEnabled.checked,
+    respectPinnedTabs: respectPinned.checked,
+    showWhenIdle: showIdle.checked,
+    autoPauseOnBlur: autoPauseBlur.checked,
+    catName: catNameInput.value.trim().slice(0, 24),
+    companionLang: (companionLangSelect.value as CompanionLang) || 'en',
+    geminiNanoEnabled: geminiNanoToggle.checked,
+    focusLensEnabled: focusLensToggle.checked
+  };
+}
+
+saveBtn.addEventListener('click', async () => {
+  const ok = await patchSettings(collectFormPatch(), 'All settings saved');
+  if (!ok) return;
+  saveBtn.textContent = 'Saved!';
+  saveBtn.classList.add('is-saved');
+  if (savedBtnTimer !== null) clearTimeout(savedBtnTimer);
+  savedBtnTimer = window.setTimeout(() => {
+    saveBtn.textContent = 'Save settings';
+    saveBtn.classList.remove('is-saved');
+  }, 1800);
+});
+
+// Auto-save every toggle, select, and cat-name edit immediately for consistent UX
+catNameInput.addEventListener('change', () => {
+  void patchSettings({ catName: catNameInput.value.trim().slice(0, 24) }, 'Cat name saved');
+});
+companionLangSelect.addEventListener('change', () => {
+  void patchSettings({ companionLang: (companionLangSelect.value as CompanionLang) || 'en' }, 'Language updated');
+});
+geminiNanoToggle.addEventListener('change', () => {
+  void patchSettings({ geminiNanoEnabled: geminiNanoToggle.checked }, 'Built-in AI setting saved');
+});
+focusLensToggle.addEventListener('change', () => {
+  void patchSettings({ focusLensEnabled: focusLensToggle.checked }, 'Focus Lens updated');
+});
+soundEnabled.addEventListener('change', () => {
+  void patchSettings({ soundEnabled: soundEnabled.checked }, 'Sound setting saved');
+});
+respectPinned.addEventListener('change', () => {
+  void patchSettings({ respectPinnedTabs: respectPinned.checked }, 'Pinned tab rule saved');
+});
+showIdle.addEventListener('change', () => {
+  void patchSettings({ showWhenIdle: showIdle.checked }, 'Visibility updated');
+});
+autoPauseBlur.addEventListener('change', () => {
+  void patchSettings({ autoPauseOnBlur: autoPauseBlur.checked }, 'Auto-pause updated');
 });
 
 resetStatsBtn.addEventListener('click', async () => {
-  await send({ type: 'RESET_STATS' });
-  await loadAll();
-  flashSaved();
+  try {
+    const res = await send<{ ok: boolean; error?: string }>({ type: 'RESET_STATS' });
+    if (!res?.ok) {
+      flashSaved(res?.error || 'Could not reset stats.', true);
+      return;
+    }
+    const snap = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
+    renderStats(snap);
+    flashSaved("Today's stats reset");
+  } catch {
+    flashSaved('Extension disconnected. Reload the page and try again.', true);
+  }
 });
 
 downloadAiBtn.addEventListener('click', async () => {
@@ -349,9 +456,17 @@ downloadAiBtn.addEventListener('click', async () => {
     renderAi(currentSettings);
   }
   if (pollTimer === null) {
-    pollTimer = window.setInterval(loadAll, 700);
+    pollTimer = window.setInterval(async () => {
+      try {
+        const snap = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
+        currentSettings = snap.settings;
+        renderAi(snap.settings);
+      } catch {
+        // Ignore transient polling errors while downloading
+      }
+    }, 700);
   }
-  const res = await send<{ ok: boolean; settings?: Settings }>({ type: 'SEMANTIC_DOWNLOAD' });
+  const res = await send<{ ok: boolean; error?: string; settings?: Settings }>({ type: 'SEMANTIC_DOWNLOAD' });
   if (pollTimer !== null) {
     clearInterval(pollTimer);
     pollTimer = null;
@@ -359,38 +474,46 @@ downloadAiBtn.addEventListener('click', async () => {
   if (res.settings) {
     currentSettings = res.settings;
     renderAi(res.settings);
+  }
+  if (res?.ok) {
+    flashSaved('Embedding model downloaded and enabled');
   } else {
-    await loadAll();
+    flashSaved(res?.error || 'Model download failed.', true);
   }
 });
 
 deleteAiBtn.addEventListener('click', async () => {
-  const res = await send<{ ok: boolean; settings?: Settings }>({ type: 'SEMANTIC_DELETE' });
-  if (res.settings) {
-    currentSettings = res.settings;
-    renderAi(res.settings);
-  } else {
-    await loadAll();
+  try {
+    const res = await send<{ ok: boolean; error?: string; settings?: Settings }>({ type: 'SEMANTIC_DELETE' });
+    if (!res?.ok) {
+      flashSaved(res?.error || 'Could not delete model.', true);
+      return;
+    }
+    if (res.settings) {
+      currentSettings = res.settings;
+      renderAi(res.settings);
+    }
+    flashSaved('Embedding model deleted');
+  } catch {
+    flashSaved('Extension disconnected. Reload the page and try again.', true);
   }
-  flashSaved();
 });
 
 enableAiToggle.addEventListener('change', async () => {
   if (!currentSettings) return;
-  const res = await send<{ ok: boolean; settings: Settings }>({
-    type: 'UPDATE_SETTINGS',
-    patch: {
+  const ok = await patchSettings(
+    {
       semanticAi: {
         ...currentSettings.semanticAi,
         enabled: enableAiToggle.checked
       }
-    }
-  });
-  if (res.settings) {
-    currentSettings = res.settings;
-    renderAi(res.settings);
+    },
+    enableAiToggle.checked ? 'Embedding model enabled' : 'Embedding model paused'
+  );
+  if (currentSettings) {
+    if (!ok) enableAiToggle.checked = currentSettings.semanticAi.enabled;
+    renderAi(currentSettings);
   }
-  flashSaved();
 });
 
 testAiBtn.addEventListener('click', async () => {

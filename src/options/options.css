@@ -250,6 +250,52 @@ h3 {
   font-weight: 700;
 }
 
+.saved-pill.err {
+  background: #f2deda;
+  color: #8f3220;
+}
+
+.save-inline-msg {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.save-inline-msg.ok {
+  color: var(--sage);
+}
+
+.save-inline-msg.err {
+  color: #8f3220;
+}
+
+.btn-primary.is-saved {
+  background: var(--sage);
+  box-shadow: 0 2px 8px rgba(47, 112, 72, 0.25);
+}
+
+.toast {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 9999;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #241e1b;
+  color: #faf6f0;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 10px 28px rgba(24, 18, 14, 0.28);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.toast.ok {
+  background: #235737;
+}
+
+.toast.err {
+  background: #8f3220;
+}
+
 .test-box {
   margin-top: 16px;
   padding-top: 14px;
