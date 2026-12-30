@@ -134,6 +134,7 @@ export async function loadSettings(): Promise<Settings> {
     showWhenIdle: needsCompanionMigration
       ? (stored?.showWhenIdle === undefined ? true : Boolean(stored.showWhenIdle))
       : (stored?.showWhenIdle ?? defaults.showWhenIdle),
+    companionPaused: Boolean(stored?.companionPaused),
     wellnessNudgesEnabled: stored?.wellnessNudgesEnabled ?? defaults.wellnessNudgesEnabled,
     partnerCatEnabled: stored?.partnerCatEnabled ?? defaults.partnerCatEnabled,
     roamingEnabled: stored?.roamingEnabled ?? defaults.roamingEnabled,

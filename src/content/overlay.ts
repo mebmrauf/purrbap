@@ -992,16 +992,17 @@ export class PurrBapOverlay {
     this.root.dataset.atmo = msg.soundscape ?? 'off';
 
     // Toggle surgical Focus Lens CSS cleanly (0% CPU)
-    setFocusLensActive(msg.phase === 'studying' && msg.focusLensEnabled);
+    setFocusLensActive(!msg.companionPaused && msg.phase === 'studying' && msg.focusLensEnabled);
 
-    // Honor showWhenIdle so the cat stays visible when requested
+    // Honor one-click Pause / Snooze and showWhenIdle cleanly
     const shouldHide =
-      !msg.showWhenIdle &&
-      msg.phase === 'idle' &&
-      msg.mood !== 'warning' &&
-      msg.mood !== 'swatting' &&
-      msg.mood !== 'staring' &&
-      msg.mood !== 'celebrate';
+      Boolean(msg.companionPaused) ||
+      (!msg.showWhenIdle &&
+        msg.phase === 'idle' &&
+        msg.mood !== 'warning' &&
+        msg.mood !== 'swatting' &&
+        msg.mood !== 'staring' &&
+        msg.mood !== 'celebrate');
     if (shouldHide) {
       this.root.classList.add('pb-hidden');
       this.stopClockLoop();

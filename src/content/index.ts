@@ -319,6 +319,7 @@ if (!win.__purrbapLoaded) {
       catName: snap.settings.catName,
       companionLang: snap.settings.companionLang,
       showWhenIdle: snap.settings.showWhenIdle,
+      companionPaused: snap.settings.companionPaused,
       partnerCatEnabled: snap.settings.partnerCatEnabled,
       roamingEnabled: snap.settings.roamingEnabled,
       focusLensEnabled: snap.settings.focusLensEnabled,

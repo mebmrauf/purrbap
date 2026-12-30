@@ -156,6 +156,7 @@ function buildBaseOverlay(
     catName: settings.catName,
     companionLang: settings.companionLang,
     showWhenIdle: settings.showWhenIdle,
+    companionPaused: settings.companionPaused,
     partnerCatEnabled: settings.partnerCatEnabled,
     roamingEnabled: settings.roamingEnabled,
     focusLensEnabled: settings.focusLensEnabled,
@@ -238,6 +239,7 @@ function sanitizeSettingsPatch(rawPatch: unknown): Partial<Settings> {
   }
   if (typeof p.showRoomOnPages === 'boolean') out.showRoomOnPages = p.showRoomOnPages;
   if (typeof p.showWhenIdle === 'boolean') out.showWhenIdle = p.showWhenIdle;
+  if (typeof p.companionPaused === 'boolean') out.companionPaused = p.companionPaused;
   if (typeof p.wellnessNudgesEnabled === 'boolean') out.wellnessNudgesEnabled = p.wellnessNudgesEnabled;
   if (typeof p.partnerCatEnabled === 'boolean') out.partnerCatEnabled = p.partnerCatEnabled;
   if (typeof p.roamingEnabled === 'boolean') out.roamingEnabled = p.roamingEnabled;
@@ -321,7 +323,7 @@ async function handlePageMeta(rawMeta: PageMeta, tabId: number): Promise<void> {
     loadHabit()
   ]);
 
-  if (initialSession.phase !== 'studying' || initialSession.pausedRemainingMs !== null) {
+  if (settings.companionPaused || initialSession.phase !== 'studying' || initialSession.pausedRemainingMs !== null) {
     await safeSendToTab(
       tabId,
       buildBaseOverlay(initialSession, settings, defaultMoodForSession(initialSession), habit.activeToy)
@@ -598,7 +600,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
       loadSession(),
       getActiveTab()
     ]);
-    if (!settings.wellnessNudgesEnabled || !activeTab?.id) return;
+    if (settings.companionPaused || !settings.wellnessNudgesEnabled || !activeTab?.id) return;
     if (!settings.showWhenIdle && session.phase === 'idle') return;
     // 25% chance to surprise the user with a gentle little gift alongside calm hangout
     if (Math.random() < 0.25) {
@@ -835,14 +837,18 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
         if (cleanPatch.wellnessNudgesEnabled !== undefined) {
           scheduleWellnessAlarm(next);
         }
-        if (cleanPatch.quietMode !== undefined) {
-          if (next.quietMode) {
+        if (cleanPatch.quietMode !== undefined || cleanPatch.companionPaused !== undefined) {
+          if (next.quietMode || next.companionPaused) {
             await offscreenManager.setSoundscape('off', 0);
           } else if (next.soundscape !== 'off' && next.soundscapeVolume > 0.005) {
             await offscreenManager.setSoundscape(next.soundscape, next.soundscapeVolume);
           }
         }
-        const session = await loadSession();
+        let session = await loadSession();
+        if (cleanPatch.companionPaused === true && session.phase === 'studying' && session.pausedRemainingMs === null) {
+          session = await updateSession((cur) => pauseFocusSession(cur));
+          scheduleSessionAlarm(session);
+        }
         await broadcastOverlay(session, next);
         return { ok: true, settings: next };
       }

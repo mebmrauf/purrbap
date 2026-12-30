@@ -126,6 +126,17 @@ h1 {
   background: var(--surface-soft);
 }
 
+.icon-btn.is-paused {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fffaf5;
+}
+
+.icon-btn.is-paused:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
 /* Segmented Tabs */
 .nav-tabs {
   display: grid;

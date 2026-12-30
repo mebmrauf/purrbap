@@ -251,6 +251,7 @@ export function createDefaultSettings(): Settings {
     sfxVolume: 0.85,
     typingSound: 'thock',
     showWhenIdle: true,
+    companionPaused: false,
     wellnessNudgesEnabled: true,
     partnerCatEnabled: true,
     roamingEnabled: true,

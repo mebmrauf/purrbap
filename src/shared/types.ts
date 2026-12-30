@@ -158,6 +158,7 @@ export interface Settings {
   sfxVolume: number;
   typingSound: TypingSoundStyle;
   showWhenIdle: boolean;
+  companionPaused: boolean;
   wellnessNudgesEnabled: boolean;
   partnerCatEnabled: boolean;
   roamingEnabled: boolean;
@@ -239,6 +240,7 @@ export interface OverlayPushMessage {
   catName: string;
   companionLang: CompanionLang;
   showWhenIdle: boolean;
+  companionPaused?: boolean;
   partnerCatEnabled?: boolean;
   roamingEnabled?: boolean;
   focusLensEnabled: boolean;

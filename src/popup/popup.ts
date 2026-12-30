@@ -46,6 +46,8 @@ const SHORT_ACC_LABELS: Record<CatAccessory, string> = {
 
 const headerStatus = document.getElementById('header-status')!;
 const treatCount = document.getElementById('treat-count')!;
+const pauseCompanionBtn = document.getElementById('pause-companion-btn')!;
+const pauseCompanionIcon = document.getElementById('pause-companion-icon')!;
 const openFocusTabBtn = document.getElementById('open-focus-tab')!;
 const openOptionsBtn = document.getElementById('open-options')!;
 const openWardrobeLink = document.getElementById('open-wardrobe-link')!;
@@ -482,6 +484,13 @@ function render(): void {
   soundToggle.checked = settings.soundEnabled;
   quietToggle.checked = Boolean(settings.quietMode);
   lensToggle.checked = settings.focusLensEnabled;
+  const pausedAll = Boolean(settings.companionPaused);
+  pauseCompanionBtn.classList.toggle('is-paused', pausedAll);
+  pauseCompanionBtn.setAttribute('aria-pressed', String(pausedAll));
+  pauseCompanionBtn.title = pausedAll ? 'Resume PurrBap' : 'Pause / Snooze PurrBap';
+  pauseCompanionIcon.innerHTML = pausedAll
+    ? '<polygon points="4.5,2.5 13.5,8 4.5,13.5" />'
+    : '<rect x="3.5" y="2.5" width="3.2" height="11" rx="1" /><rect x="9.3" y="2.5" width="3.2" height="11" rx="1" />';
   const roomOn = settings.showRoomOnPages !== false;
   roomToggle.checked = roomOn;
   popupRoomToggle.checked = roomOn;
@@ -505,7 +514,11 @@ function render(): void {
 
   if (session.phase === 'idle') {
     resetExitGuard();
-    headerStatus.textContent = settings.showWhenIdle ? 'Hanging out' : 'Companion paused';
+    headerStatus.textContent = settings.companionPaused
+      ? 'Snoozed'
+      : settings.showWhenIdle
+        ? 'Hanging out'
+        : 'Companion paused';
     homeFocusTitle.textContent = 'Need Focus Mode?';
     homeFocusSub.textContent = 'Optional timer and distraction guard.';
     homeQuickFocusBtn.textContent = `Start ${settings.defaultDurationMinutes}m`;
@@ -532,8 +545,9 @@ function render(): void {
     return;
   }
 
-  headerStatus.textContent =
-    session.phase === 'break'
+  headerStatus.textContent = settings.companionPaused
+    ? 'Snoozed'
+    : session.phase === 'break'
       ? 'On break'
       : session.pausedRemainingMs !== null
         ? 'Focus paused'
@@ -939,6 +953,14 @@ lensToggle.addEventListener('change', async () => {
 
 roomToggle.addEventListener('change', () => {
   void setShowRoomOnPages(roomToggle.checked);
+});
+
+pauseCompanionBtn.addEventListener('click', async () => {
+  if (!snapshot) return;
+  const nextPaused = !snapshot.settings.companionPaused;
+  await send({ type: 'UPDATE_SETTINGS', patch: { companionPaused: nextPaused } });
+  await refresh();
+  showHomeFeedback(nextPaused ? 'PurrBap snoozed (hidden & muted).' : 'PurrBap is back.');
 });
 
 refresh();
