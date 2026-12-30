@@ -2,32 +2,56 @@
 
 Purrs while you study. Baps when you stray.
 
-PurrBap is a lightweight, zero-API Chromium Manifest V3 extension that works on macOS, Windows, and Linux. During a focus session, a calico cat companion floats inside your active tab, taps its tiny keyboard in rhythm with your typing (without logging any characters), checks off-task pages locally, and stretches out a paw to close distracting tabs.
+PurrBap is a lightweight, zero-API Chromium Manifest V3 extension that runs on macOS, Windows, and Linux. During a study session, an animated cat companion sits inside your active tab, taps its tiny mechanical keyboard as you type (without recording any characters), checks off-task pages locally, and stretches a paw straight up to the top tab bar to close distracting tabs.
 
 ## Features
 
-- Zero backend and zero API keys: works completely offline with unlimited users.
-- Three-tier classification pipeline:
-  - Tier 0: explicit allowlists, blocklists, PDFs, academic hosts, timed excuse passes, and session locks.
-  - Tier 1: instant local heuristics (under 1 ms) with study-goal matching and site-aware logic for Instagram, YouTube, Reddit, TikTok, X, and streaming sites.
-  - Tier 2 (strictly optional): user-downloaded quantized `all-MiniLM-L6-v2` semantic embeddings (~23 MB) running inside one singleton Offscreen Document with single-threaded WASM and a 5-minute idle auto-unload watchdog.
-- Smart escalation ladder: warning countdown with quick excuse pass, paw-swat tab close, return to your study tab with a judging stare, and session lock after repeat attempts.
-- Device-friendly design: closed Shadow DOM SVG cat, GPU-composited animations, auto-pause in hidden tabs, and no polling service worker loops.
-- Privacy first: never reads passwords, cookies, form values, or keystroke characters.
+- **Zero API keys, 100% local:** Works offline with unlimited users, no backend, and no rate limits.
+- **Three-tier smart classification:**
+  - **Tier 0:** Explicit allowlists, blocklists, PDFs, academic domains, timed excuse passes, and session locks.
+  - **Tier 1:** Fast local heuristics (under 1 ms) matching your study goal against page metadata, with smart rules for Instagram, Facebook (Reels, Watch, Gaming, messages, groups), Messenger, WhatsApp Web, Discord Web, YouTube (allows homepage and search, catches Shorts, trending, dramas, and miniplayer entertainment), Reddit, TikTok, X, Threads, and streaming sites.
+  - **Tier 2 (optional):** Uses Chrome built-in AI (Gemini Nano) automatically when available on your device (0 MB download), or an opt-in quantized `all-MiniLM-L6-v2` embedding model (~23 MB) inside one shared Offscreen Document with single-threaded WASM and a 5-minute idle auto-unload.
+- **5 cat breeds x 3 personas + unlockable wardrobe:** Choose Calico, Persian, Deshi, Tuxedo, or Orange paired with Female, Male, or Classic vibes, each with distinct silhouettes, motion speeds, and lines. Earn focus treats to unlock Cozy Scarf, Study Headphones, Scholar Beret, Cool Shades, and Grad Cap.
+- **Park for Break queue:** Save distracting tabs for your break with one click instead of losing them to FOMO.
+- **Surgical Focus Lens:** Pure CSS mode (0% CPU) that hides YouTube feeds, sidebar recommendations, Shorts, comments, endscreens, and social rails during study sessions while keeping search clean.
+- **Rabbit-hole drift detector:** Tracks a short rolling chain of tabs and catches multi-hop drift away from your study anchor.
+- **Anti-habituation friction:** Strike 2+ requires typing your study goal and giving a real reason before granting a short timed pass.
+- **Auto-pause on window blur:** Automatically pauses the focus timer when you switch away from Chrome to another app window (like Finder, Explorer, or Word) and resumes when you return. Manual pauses are respected. You can toggle this in Settings.
+- **Procedural ambient soundscapes:** Rain, Brown noise, and gentle Breeze synthesized via Web Audio API (0 KB audio files).
+- **Habit drift heatmap:** Local 7x24 grid in Settings showing your peak distraction hours.
+- **Opt-in Focus Tab:** Includes a standalone Focus New Tab page with your cat, typing clicks, search bar, and break queue. It does not override Chrome's default New Tab automatically.
 
-## Setup & Build
+## Quick Install (From Release Zip)
+
+1. Download `purrbap-v0.1.0.zip` from the latest GitHub Release.
+2. Unzip it into a permanent folder on your computer.
+3. Open `chrome://extensions` (or `edge://extensions` / `brave://extensions`).
+4. Turn on **Developer mode** in the top corner.
+5. Click **Load unpacked** and select the unzipped folder (the one containing `manifest.json`).
+6. Pin PurrBap to your toolbar, click the icon, enter your study goal, and start a session.
+
+## Build From Source
+
+Requirements: Node.js 20 or newer and npm.
 
 ```bash
+git clone https://github.com/mebmrauf/purrbap.git
+cd purrbap
 npm install
 npm run typecheck
 npm test
 npm run build
 ```
 
-Load the generated `dist/` folder as an unpacked extension in Chrome, Edge, Brave, or Arc:
+Then load the generated `dist/` folder as an unpacked extension using the steps above.
 
-1. Open `chrome://extensions` (or `edge://extensions`).
-2. Enable Developer mode.
-3. Click "Load unpacked" and select the `dist/` directory.
+## Privacy
 
-To share with friends, zip the `dist/` folder (or publish directly to the Chrome Web Store).
+- All data (settings, timers, break queue, treats, and heatmap) stays in `chrome.storage.local`.
+- PurrBap never reads passwords, cookies, form values, emails, or keystroke characters.
+- No analytics, no telemetry, no remote backend, and no external API keys.
+- Note: Chrome does not allow extensions to inject scripts into internal pages (`chrome://newtab`, `chrome://settings`, or the Chrome Web Store). Use the optional **Open Focus Tab** button in Settings if you want a PurrBap tab with your cat and typing sounds.
+
+## License
+
+Licensed under the [MIT License](LICENSE).

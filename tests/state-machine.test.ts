@@ -35,6 +35,18 @@ describe('PurrBap session state machine', () => {
     expect(stopped.endsAt).toBeNull();
   });
 
+  it('tracks autoPausedByBlur separately from manual pauses', () => {
+    const started = startFocusSession(createDefaultSession(), 'Algorithms', 50, 10, 0);
+    const autoPaused = pauseFocusSession(started, 5 * 60 * 1000, true);
+    expect(autoPaused.autoPausedByBlur).toBe(true);
+
+    const resumed = resumeFocusSession(autoPaused, 6 * 60 * 1000);
+    expect(resumed.autoPausedByBlur).toBe(false);
+
+    const manualPaused = pauseFocusSession(resumed, 8 * 60 * 1000, false);
+    expect(manualPaused.autoPausedByBlur).toBe(false);
+  });
+
   it('transitions studying to break and logs focus minutes', () => {
     const session = startFocusSession(createDefaultSession(), 'History', 25, 5, 0);
     const stats = createDefaultStats();

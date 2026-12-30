@@ -99,6 +99,7 @@ export interface SessionState {
   pendingStareTabId: number | null;
   pendingStareReason: string | null;
   recentChain: DriftHop[];
+  autoPausedByBlur?: boolean;
 }
 
 export interface CatPosition {
@@ -126,6 +127,7 @@ export interface Settings {
   catPosition: CatPosition;
   focusLensEnabled: boolean;
   geminiNanoEnabled: boolean;
+  autoPauseOnBlur: boolean;
   soundscape: SoundscapeType;
   soundscapeVolume: number;
   customAllowHosts: string[];

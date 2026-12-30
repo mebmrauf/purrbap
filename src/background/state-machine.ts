@@ -25,18 +25,20 @@ export function startFocusSession(
     lastBounceByHost: {},
     pendingStareTabId: null,
     pendingStareReason: null,
-    recentChain: []
+    recentChain: [],
+    autoPausedByBlur: false
   };
 }
 
-export function pauseFocusSession(session: SessionState, now = Date.now()): SessionState {
+export function pauseFocusSession(session: SessionState, now = Date.now(), auto = false): SessionState {
   if (session.phase === 'idle' || session.endsAt === null) {
     return session;
   }
   return {
     ...session,
     pausedRemainingMs: Math.max(1000, session.endsAt - now),
-    endsAt: null
+    endsAt: null,
+    autoPausedByBlur: auto
   };
 }
 
@@ -47,7 +49,8 @@ export function resumeFocusSession(session: SessionState, now = Date.now()): Ses
   return {
     ...session,
     endsAt: now + session.pausedRemainingMs,
-    pausedRemainingMs: null
+    pausedRemainingMs: null,
+    autoPausedByBlur: false
   };
 }
 

@@ -368,6 +368,29 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   await safeSendToTab(tabId, buildBaseOverlay(session, settings, defaultMoodForSession(session)));
 });
 
+// Auto-pause focus timer when user leaves Chrome for another app window, and resume when back
+chrome.windows.onFocusChanged.addListener(async (windowId) => {
+  const [session, settings] = await Promise.all([loadSession(), loadSettings()]);
+  if (!settings.autoPauseOnBlur || session.phase !== 'studying') return;
+
+  if (windowId === chrome.windows.WINDOW_ID_NONE) {
+    if (session.endsAt !== null && session.pausedRemainingMs === null) {
+      const paused = pauseFocusSession(session, Date.now(), true);
+      await saveSession(paused);
+      scheduleSessionAlarm(paused);
+      await broadcastOverlay(paused, settings);
+    }
+    return;
+  }
+
+  if (session.autoPausedByBlur && session.pausedRemainingMs !== null) {
+    const resumed = resumeFocusSession(session, Date.now());
+    await saveSession(resumed);
+    scheduleSessionAlarm(resumed);
+    await broadcastOverlay(resumed, settings);
+  }
+});
+
 chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendResponse) => {
   const handle = async (): Promise<unknown> => {
     switch (rawMessage.type) {

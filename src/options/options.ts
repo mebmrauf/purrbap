@@ -15,6 +15,7 @@ const excuseMinutes = document.getElementById('excuse-minutes') as HTMLInputElem
 const soundEnabled = document.getElementById('sound-enabled') as HTMLInputElement;
 const respectPinned = document.getElementById('respect-pinned') as HTMLInputElement;
 const showIdle = document.getElementById('show-idle') as HTMLInputElement;
+const autoPauseBlur = document.getElementById('auto-pause-blur') as HTMLInputElement;
 const saveBtn = document.getElementById('save-btn')!;
 const resetStatsBtn = document.getElementById('reset-stats-btn')!;
 const topHosts = document.getElementById('top-hosts')!;
@@ -288,6 +289,7 @@ async function loadAll(): Promise<void> {
   soundEnabled.checked = snap.settings.soundEnabled;
   respectPinned.checked = snap.settings.respectPinnedTabs;
   showIdle.checked = snap.settings.showWhenIdle;
+  autoPauseBlur.checked = snap.settings.autoPauseOnBlur;
   geminiNanoToggle.checked = snap.settings.geminiNanoEnabled;
   focusLensToggle.checked = snap.settings.focusLensEnabled;
   nanoStatusText.textContent = snap.geminiNanoAvailable
@@ -318,6 +320,7 @@ saveBtn.addEventListener('click', async () => {
       soundEnabled: soundEnabled.checked,
       respectPinnedTabs: respectPinned.checked,
       showWhenIdle: showIdle.checked,
+      autoPauseOnBlur: autoPauseBlur.checked,
       geminiNanoEnabled: geminiNanoToggle.checked,
       focusLensEnabled: focusLensToggle.checked
     }

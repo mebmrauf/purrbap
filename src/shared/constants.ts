@@ -216,7 +216,8 @@ export function createDefaultSession(): SessionState {
     lastBounceByHost: {},
     pendingStareTabId: null,
     pendingStareReason: null,
-    recentChain: []
+    recentChain: [],
+    autoPausedByBlur: false
   };
 }
 
@@ -232,6 +233,7 @@ export function createDefaultSettings(): Settings {
     catPosition: { right: 24, bottom: 24 },
     focusLensEnabled: true,
     geminiNanoEnabled: true,
+    autoPauseOnBlur: true,
     soundscape: 'off',
     soundscapeVolume: 0.35,
     customAllowHosts: [],
