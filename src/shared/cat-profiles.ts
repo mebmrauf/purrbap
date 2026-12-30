@@ -452,8 +452,8 @@ export function buildCatSvg(
     </g>
 
     <g class="pb-glasses">
-      <circle cx="94" cy="76" r="12.5" fill="${b.lensTint}" stroke="${b.glassesFrame}" stroke-width="2.4"/>
-      <circle cx="124" cy="76" r="12.5" fill="${b.lensTint}" stroke="${b.glassesFrame}" stroke-width="2.4"/>
+      <circle class="pb-lens-left" cx="94" cy="76" r="12.5" fill="${b.lensTint}" stroke="${b.glassesFrame}" stroke-width="2.4"/>
+      <circle class="pb-lens-right" cx="124" cy="76" r="12.5" fill="${b.lensTint}" stroke="${b.glassesFrame}" stroke-width="2.4"/>
       <path d="M106.5 75 Q109 72 111.5 75" fill="none" stroke="${b.glassesFrame}" stroke-width="2.3" stroke-linecap="round"/>
     </g>
 

@@ -1,6 +1,7 @@
-import { playKeyTap, playPurr } from '../content/sound';
+import { playKeyTap, playPurr, unlockAudio } from '../content/sound';
 import { buildCatSvg } from '../shared/cat-profiles';
 import { getDayGreeting, pickCompanionLine } from '../shared/companion';
+import { computeGaze } from '../shared/eye-geometry';
 import type { CompanionLang, PurrBapSnapshot, RuntimeRequest } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
@@ -155,31 +156,44 @@ const handleMove = (e: MouseEvent) => {
   eyeRaf = window.requestAnimationFrame(() => {
     eyeRaf = null;
     if (!pointerPos) return;
-    const rect = catWrap.getBoundingClientRect();
-    const faceX = rect.left + rect.width * 0.5;
-    const faceY = rect.top + rect.height * 0.38;
-    const dx = pointerPos.x - faceX;
-    const dy = pointerPos.y - faceY;
-    const dist = Math.hypot(dx, dy) || 1;
-    const scale = Math.min(1, dist / 220);
-    const eyeX = ((dx / dist) * 4.2 * scale).toFixed(2);
-    const eyeY = ((dy / dist) * 3.0 * scale).toFixed(2);
-    const headX = ((dx / dist) * 2.8 * scale).toFixed(2);
-    const headY = ((dy / dist) * 1.8 * scale).toFixed(2);
-    const mouseX = Math.max(-5, Math.min(5, (pointerPos.x / Math.max(1, window.innerWidth) - 0.5) * 10));
-    const mouseY = Math.max(-3.5, Math.min(3.5, (pointerPos.y / Math.max(1, window.innerHeight) - 0.5) * 7));
+    const svgEl = catWrap.querySelector('svg');
+    const leftLens = catWrap.querySelector('.pb-lens-left');
+    const rightLens = catWrap.querySelector('.pb-lens-right');
+    if (!svgEl || !leftLens || !rightLens) return;
 
-    catWrap.querySelector('.pb-pupil-left')?.setAttribute('transform', `translate(${eyeX} ${eyeY})`);
-    catWrap.querySelector('.pb-pupil-right')?.setAttribute('transform', `translate(${eyeX} ${eyeY})`);
-    catWrap.querySelector('.pb-head-track')?.setAttribute('transform', `translate(${headX} ${headY})`);
-    catWrap.querySelector('.pb-mini-mouse')?.setAttribute('transform', `translate(${(36 + mouseX).toFixed(2)} ${(162 + mouseY).toFixed(2)})`);
+    const svgRect = svgEl.getBoundingClientRect();
+    const lRect = leftLens.getBoundingClientRect();
+    const rRect = rightLens.getBoundingClientRect();
+
+    const gaze = computeGaze(
+      pointerPos.x,
+      pointerPos.y,
+      { x: lRect.left + lRect.width / 2, y: lRect.top + lRect.height / 2 },
+      { x: rRect.left + rRect.width / 2, y: rRect.top + rRect.height / 2 },
+      { x: svgRect.left + svgRect.width * (109 / 220), y: svgRect.top + svgRect.height * (76 / 200) },
+      window.innerWidth,
+      window.innerHeight
+    );
+
+    catWrap.querySelector('.pb-pupil-left')?.setAttribute('transform', `translate(${gaze.left.x.toFixed(2)} ${gaze.left.y.toFixed(2)})`);
+    catWrap.querySelector('.pb-pupil-right')?.setAttribute('transform', `translate(${gaze.right.x.toFixed(2)} ${gaze.right.y.toFixed(2)})`);
+    catWrap.querySelector('.pb-head-track')?.setAttribute(
+      'transform',
+      `translate(${gaze.head.x.toFixed(2)} ${gaze.head.y.toFixed(2)}) rotate(${gaze.headRotateDeg.toFixed(2)} 109 105)`
+    );
+    catWrap.querySelector('.pb-mini-mouse')?.setAttribute(
+      'transform',
+      `translate(${(36 + gaze.mouse.x).toFixed(2)} ${(162 + gaze.mouse.y).toFixed(2)})`
+    );
   });
 };
 
 window.addEventListener('mousemove', handleMove, { passive: true });
 document.addEventListener('pointermove', handleMove, { passive: true });
 
-document.addEventListener('keydown', (e) => {
+window.addEventListener('pointerdown', unlockAudio, { passive: true, once: true });
+window.addEventListener('keydown', (e) => {
+  unlockAudio();
   catWrap.dataset.typing = 'true';
   playKeyTap(soundEnabled);
   const jitter = Math.round((Math.random() - 0.5) * 34);

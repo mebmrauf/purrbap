@@ -13,6 +13,10 @@ function getCtx(): AudioContext | null {
   return audioCtx;
 }
 
+export function unlockAudio(): void {
+  getCtx();
+}
+
 export function playSoftBap(enabled: boolean): void {
   if (!enabled) return;
   const ctx = getCtx();

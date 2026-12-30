@@ -1,6 +1,7 @@
 import type { OverlayPushMessage, PurrBapSnapshot, RuntimeRequest } from '../shared/types';
 import { extractPageMeta, getActiveYouTubeMiniplayerKey } from './metadata';
 import { PurrBapOverlay } from './overlay';
+import { unlockAudio } from './sound';
 
 function tryCloseYouTubeMiniplayer(): boolean {
   if (!window.location.hostname.includes('youtube.com')) return false;
@@ -148,7 +149,11 @@ if (!win.__purrbapLoaded) {
     return 'tap';
   }
 
-  document.addEventListener(
+  // Proactively unlock Web Audio on first user interaction on any site
+  window.addEventListener('pointerdown', unlockAudio, { passive: true, capture: true, once: true });
+  window.addEventListener('keydown', unlockAudio, { passive: true, capture: true, once: true });
+
+  window.addEventListener(
     'keydown',
     (e) => {
       if (document.hidden) return;

@@ -1,10 +1,11 @@
 import { CAT_BREEDS, CAT_PERSONAS, buildCatSvg } from '../shared/cat-profiles';
 import { getBreakRitualLine, getCelebrateLine, getDayGreeting, getDayMood, pickCompanionLine } from '../shared/companion';
+import { computeGaze } from '../shared/eye-geometry';
 import type { CatAccessory, CatBreed, CatMood, CatPersona, CatPosition, OverlayPushMessage } from '../shared/types';
 import { ICONS } from './cat-svg';
 import catCss from './cat.css?inline';
 import { setFocusLensActive } from './focus-lens';
-import { playCelebrateChime, playKeyTap, playPurr, playSoftBap, playWarningChirp, playYarnPop } from './sound';
+import { playCelebrateChime, playKeyTap, playPurr, playSoftBap, playWarningChirp, playYarnPop, unlockAudio } from './sound';
 
 export interface ExcuseResponse {
   ok: boolean;
@@ -565,34 +566,37 @@ export class PurrBapOverlay {
 
     this.eyeRafId = window.requestAnimationFrame(() => {
       this.eyeRafId = null;
-      if (!this.pendingPointer || !this.root || !this.stage || !this.catSlot) return;
-      const rect = this.stage.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
+      if (!this.pendingPointer || !this.root || !this.catSlot) return;
+      const svgEl = this.catSlot.querySelector('svg');
+      const leftLens = this.catSlot.querySelector('.pb-lens-left');
+      const rightLens = this.catSlot.querySelector('.pb-lens-right');
+      if (!svgEl || !leftLens || !rightLens) return;
 
-      const faceX = rect.left + rect.width * 0.5;
-      const faceY = rect.top + rect.height * 0.38;
-      const dx = this.pendingPointer.x - faceX;
-      const dy = this.pendingPointer.y - faceY;
-      const dist = Math.hypot(dx, dy) || 1;
+      const svgRect = svgEl.getBoundingClientRect();
+      if (svgRect.width === 0 || svgRect.height === 0) return;
+      const lRect = leftLens.getBoundingClientRect();
+      const rRect = rightLens.getBoundingClientRect();
 
-      const eyeScale = Math.min(1, dist / 200);
-      const eyeX = (dx / dist) * 3.8 * eyeScale;
-      const eyeY = (dy / dist) * 2.8 * eyeScale;
-      const headX = (dx / dist) * 2.4 * eyeScale;
-      const headY = (dy / dist) * 1.6 * eyeScale;
+      const gaze = computeGaze(
+        this.pendingPointer.x,
+        this.pendingPointer.y,
+        { x: lRect.left + lRect.width / 2, y: lRect.top + lRect.height / 2 },
+        { x: rRect.left + rRect.width / 2, y: rRect.top + rRect.height / 2 },
+        { x: svgRect.left + svgRect.width * (109 / 220), y: svgRect.top + svgRect.height * (76 / 200) },
+        window.innerWidth,
+        window.innerHeight
+      );
 
-      const mouseX = Math.max(-4.5, Math.min(4.5, (this.pendingPointer.x / Math.max(1, window.innerWidth) - 0.5) * 9));
-      const mouseY = Math.max(-3, Math.min(3, (this.pendingPointer.y / Math.max(1, window.innerHeight) - 0.5) * 6));
-
-      // Native SVG transform attributes (100% reliable across all Chromium versions)
-      const leftPupil = this.catSlot.querySelector('.pb-pupil-left');
-      const rightPupil = this.catSlot.querySelector('.pb-pupil-right');
-      const headTrack = this.catSlot.querySelector('.pb-head-track');
-      const miniMouse = this.catSlot.querySelector('.pb-mini-mouse');
-      leftPupil?.setAttribute('transform', `translate(${eyeX.toFixed(2)} ${eyeY.toFixed(2)})`);
-      rightPupil?.setAttribute('transform', `translate(${eyeX.toFixed(2)} ${eyeY.toFixed(2)})`);
-      headTrack?.setAttribute('transform', `translate(${headX.toFixed(2)} ${headY.toFixed(2)})`);
-      miniMouse?.setAttribute('transform', `translate(${(36 + mouseX).toFixed(2)} ${(162 + mouseY).toFixed(2)})`);
+      this.catSlot.querySelector('.pb-pupil-left')?.setAttribute('transform', `translate(${gaze.left.x.toFixed(2)} ${gaze.left.y.toFixed(2)})`);
+      this.catSlot.querySelector('.pb-pupil-right')?.setAttribute('transform', `translate(${gaze.right.x.toFixed(2)} ${gaze.right.y.toFixed(2)})`);
+      this.catSlot.querySelector('.pb-head-track')?.setAttribute(
+        'transform',
+        `translate(${gaze.head.x.toFixed(2)} ${gaze.head.y.toFixed(2)}) rotate(${gaze.headRotateDeg.toFixed(2)} 109 105)`
+      );
+      this.catSlot.querySelector('.pb-mini-mouse')?.setAttribute(
+        'transform',
+        `translate(${(36 + gaze.mouse.x).toFixed(2)} ${(162 + gaze.mouse.y).toFixed(2)})`
+      );
     });
   }
 
@@ -636,12 +640,13 @@ export class PurrBapOverlay {
 
   pulseTyping(keyLabel = 'tap'): void {
     if (!this.root || this.root.classList.contains('pb-hidden')) return;
+    unlockAudio();
     this.lastActivityAt = Date.now();
     if (this.root.dataset.mood === 'napping') {
       this.root.dataset.mood = 'studying';
     }
     const mood = this.root.dataset.mood as CatMood;
-    if (mood !== 'studying' && mood !== 'typing') return;
+    if (mood === 'swatting' || mood === 'warning' || mood === 'staring' || mood === 'minimized') return;
 
     this.root.dataset.typing = 'true';
     if (this.keyPop) {
