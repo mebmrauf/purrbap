@@ -1,6 +1,12 @@
 {
   "name": "purrbap",
   "version": "0.1.0",
+  "author": {
+    "name": "B M Rauf",
+    "url": "https://bmrauf.me"
+  },
+  "homepage": "https://bmrauf.me",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Purrs while you study. Baps when you stray. Zero-API cross-platform study companion extension.",

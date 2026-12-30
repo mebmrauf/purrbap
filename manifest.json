@@ -2,6 +2,8 @@
   "manifest_version": 3,
   "name": "PurrBap",
   "version": "0.1.0",
+  "homepage_url": "https://bmrauf.me",
+  "author": "B M Rauf (https://bmrauf.me)",
   "description": "Purrs while you study. Baps when you stray. A zero-API study companion cat that detects distractions locally and swats tabs closed.",
   "icons": {
     "16": "icons/icon-16.png",

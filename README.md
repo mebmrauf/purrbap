@@ -58,11 +58,12 @@ For maintainers shipping a new version:
 
 ## Privacy
 
+- Read the full [Privacy Policy](PRIVACY.md).
 - All data (settings, timers, break queue, treats, and heatmap) stays in `chrome.storage.local`.
-- PurrBap never reads passwords, cookies, form values, emails, or keystroke characters.
+- PurrBap never reads or stores passwords, cookies, form values, emails, payment fields, or keystroke characters.
 - No analytics, no telemetry, no remote backend, and no external API keys.
-- Note: Chrome does not allow extensions to inject scripts into internal pages (`chrome://newtab`, `chrome://settings`, or the Chrome Web Store). Use the optional **Open Focus Tab** button in Settings if you want a PurrBap tab with your cat and typing sounds.
+- Note: Chrome does not allow extensions to inject scripts into internal pages (`chrome://newtab`, `chrome://settings`, or the Chrome Web Store). Use the one-click Focus Tab icon in the popup if you want a PurrBap tab with your cat and typing sounds.
 
-## License
+## Author & License
 
-Licensed under the [MIT License](LICENSE).
+Created by [B M Rauf](https://bmrauf.me). Licensed under the [MIT License](LICENSE).

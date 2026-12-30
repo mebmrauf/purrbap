@@ -21,3 +21,5 @@ Use GitHub's private vulnerability reporting feature under the **Security** tab 
 - Potential privacy or security impact.
 
 We will acknowledge reports promptly and release a patched version as soon as verified.
+
+Maintainer: [B M Rauf](https://bmrauf.me)
