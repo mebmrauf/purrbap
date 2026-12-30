@@ -823,8 +823,9 @@
 
 .pb-evening-mug {
   position: absolute;
-  left: -4px;
-  bottom: 26px;
+  left: auto;
+  right: -18px;
+  bottom: 40px;
   opacity: 0;
   pointer-events: none;
   z-index: 3;
