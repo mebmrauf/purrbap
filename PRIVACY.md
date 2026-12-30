@@ -8,9 +8,9 @@ PurrBap is built by [B M Rauf](https://bmrauf.me) with a strict local-first priv
 
 All data is stored exclusively on your own device in local extension storage (`chrome.storage.local`):
 
-- Your settings (chosen cat breed, persona, accessory, name, language, strictness, custom allow/block lists, typing sound style, ambient soundscape preference, optional Focus Tab search engine, and toggle states).
+- Your settings (chosen cat breed, persona, accessory, name, language, strictness, focus intervention style, room theme and props, web-page mini room toggle, custom allow/block lists, typing sound style, ambient soundscape preference, quiet mode, SFX volume, optional Focus Tab search engine, and toggle states).
 - Focus timer state, active timed passes, and the current session's short rolling tab-drift list plus last study tab anchor (cleared automatically when a session ends or moves to break).
-- Your Break Queue (tabs you explicitly parked for break, plus tabs automatically parked on strike 3+ during an active focus session), local treats, bond level, daily streak, Small Win Jar items, mood check-in, weekly care count, daily counts, and 7x24 distraction heatmap.
+- Your Break Queue (tabs you explicitly parked for break, plus tabs automatically parked on strike 3+ during an active focus session), local treats, bond level, earned scrapbook stickers, total focus minutes, daily streak, Small Win Jar items, mood check-in, weekly care count, daily counts, and 7x24 distraction heatmap. JSON backup export/import stays entirely local.
 
 PurrBap has **no backend server**, **no user accounts**, **no analytics**, and **no telemetry**.
 

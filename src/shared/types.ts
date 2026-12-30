@@ -1,5 +1,7 @@
 export type StrictnessLevel = 'chill' | 'balanced' | 'strict';
 
+export type InterventionStyle = 'gentle' | 'swat';
+
 export type CatBreed = 'calico' | 'persian' | 'deshi' | 'tuxedo' | 'orange';
 
 export type CatPersona = 'female' | 'male' | 'classic';
@@ -150,6 +152,7 @@ export interface SemanticAiSettings {
 export interface Settings {
   settingsVersion?: number;
   strictness: StrictnessLevel;
+  interventionStyle: InterventionStyle;
   soundEnabled: boolean;
   quietMode: boolean;
   sfxVolume: number;
@@ -212,6 +215,8 @@ export interface HabitData {
   careWeekStart: string;
   lastFeeling?: UserFeeling;
   activeToy: ToyType;
+  earnedStickers: string[];
+  totalFocusMinutes: number;
 }
 
 export interface PurrBapSnapshot {
@@ -250,6 +255,7 @@ export interface OverlayPushMessage {
   roomTheme?: RoomTheme;
   roomProps?: RoomProp[];
   showRoomOnPages?: boolean;
+  interventionStyle?: InterventionStyle;
   activeToy?: ToyType;
   warning?: {
     reason: string;

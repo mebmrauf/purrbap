@@ -169,6 +169,14 @@
           </form>
           <div class="win-list" id="win-list"></div>
         </section>
+
+        <section class="card scrapbook-card">
+          <div class="label-inline">
+            <span class="field-label" style="margin:0;">Scrapbook (<span id="sticker-count">1</span>/8)</span>
+            <span class="hint-text">Earned forever, never lost</span>
+          </div>
+          <div class="sticker-grid" id="popup-sticker-grid"></div>
+        </section>
       </div>
 
       <!-- TAB 2: FOCUS -->
@@ -221,6 +229,17 @@
               <button type="button" data-level="chill">Chill</button>
               <button type="button" data-level="balanced" class="active">Balanced</button>
               <button type="button" data-level="strict">Strict</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-inline">
+              <label class="field-label">Focus style</label>
+              <span class="hint-text" id="intervention-hint">Playful classic paw swat</span>
+            </div>
+            <div class="segmented" role="group" aria-label="Focus intervention style" id="intervention-group">
+              <button type="button" data-style="gentle">Gentle Nudge</button>
+              <button type="button" data-style="swat" class="active">Classic Swat</button>
             </div>
           </div>
 

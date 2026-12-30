@@ -9,10 +9,14 @@ PurrBap is a lightweight, zero-API Manifest V3 browser companion extension that 
 ## Features
 
 - **Zero API keys, 100% local:** Works offline with unlimited users, no backend, and no rate limits.
-- **Companion-first 3-tab popup (`Home`, `Focus`, `Style`):**
-  - **Home:** Daily check-in streak, care mood pill, Bond XP bar, `Pet`, `Feed`, `Play`, guided 30s `Breathe` ring, `Feeling` check-ins (`Good`/`Tired`/`Stressed`/`Low`), `Small Win Jar` (`Add`/`Draw`), and optional quick Focus launcher.
-  - **Focus:** Goal setup, focus/break timer presets (`25m`/`50m`/`90m`), strictness selector (`Chill`/`Balanced`/`Strict`), early-exit friction guard, and `Break Queue`.
-  - **Style:** Breed, persona, custom cat name, language (`English`, `Banglish`, `Bangla`), active toy (`Yarn`/`Butterfly`/`Feather`), partner cat toggle, and accessory wardrobe.
+- **Companion-first 4-tab popup (`Home`, `Play`, `Focus`, `Style`) + quick footer toggles:**
+  - **Home:** Daily check-in streak, care mood pill, Bond XP bar, `Pet`, `Feed`, guided 30s `Breathe` ring, `Feeling` check-ins (`Good`/`Tired`/`Stressed`/`Low`), latest Small Win preview, and optional quick Focus launcher.
+  - **Play:** Active toy launcher (`Yarn`/`Butterfly`/`Feather`), 2x2 Mini Games (`High-five`, `Peekaboo`, `Bubbles`, `Playfight`), full `Small Win Jar` (`Add`/`Draw`/`Edit`/`Delete`), and permanent 8-stamp `Scrapbook` (no streak-loss punishment).
+  - **Focus:** Goal setup, focus/break timer presets (`25m`/`50m`/`90m`), strictness selector (`Chill`/`Balanced`/`Strict`), focus style (`Gentle Nudge` vs `Classic Swat`), early-exit friction guard, and `Break Queue`.
+  - **Style:** Breed, persona, custom cat name, language (`English`, `Banglish`, `Bangla`), active toy, partner cat and mini room toggles, and accessory wardrobe.
+  - **Footer:** One-click `SFX`, `Quiet` (mute all audio), `Lens`, and `Room` backdrop toggles.
+- **Cozy Room Themes & Mini Room Backdrop:** 6 themes (`Cozy Study`, `Sunny Window`, `Rainy Afternoon`, `Moonlit Bedroom`, `Tiny Garden`, `Book Nook`) with 6 toggleable props (`Window`, `Plant`, `Desk lamp`, `Bookshelf`, `Woven rug`, `Garland`), shown in both the Focus Tab and behind your cats on regular web pages (toggleable via `Room` in the popup or Settings).
+- **Local JSON Backup:** Export and import your local companion settings, Small Win Jar, and earned stickers directly from Settings.
 - **Partner cat & cozy atmosphere:** Optional second cat that naps, nuzzles, strolls around the corner, playfully chases toys (with occasional cute head-to-head bonks), and does cartoonish 5-beat play-fights with formant meow audio. Includes subtle DoF atmosphere particles for Rain, Fireplace, and Night Crickets, plus an evening desk lamp, steaming mug, knit blanket, and Weekly Whisker Letter.
 - **Three-tier smart classification (during Focus Mode):**
   - **Tier 0:** Explicit allowlists, blocklists, PDFs, academic domains, timed excuse passes, and session locks.

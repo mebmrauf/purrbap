@@ -4,11 +4,13 @@ import { CAT_BREEDS, CAT_PERSONAS, buildCatSvg } from '../shared/cat-profiles';
 import { getBondInfo, getCareMoodLabel, getDayGreeting, getFeelingLine, pickCompanionLine } from '../shared/companion';
 import { ACCESSORY_COSTS } from '../shared/constants';
 import { escapeHtml, formatClock } from '../shared/format';
+import { buildStickerSvg, getStickerStatuses } from '../shared/stickers';
 import type {
   CatAccessory,
   CatBreed,
   CatPersona,
   CompanionLang,
+  InterventionStyle,
   PurrBapSnapshot,
   RuntimeRequest,
   StrictnessLevel,
@@ -24,6 +26,11 @@ const STRICTNESS_HINTS: Record<StrictnessLevel, string> = {
   chill: 'Gentle 9s warning',
   balanced: 'Warn first, bap on repeat',
   strict: 'Instant bap on distractions'
+};
+
+const INTERVENTION_HINTS: Record<InterventionStyle, string> = {
+  gentle: 'Soft reminder, no paw swat',
+  swat: 'Playful classic paw swat'
 };
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 43;
@@ -71,6 +78,8 @@ const winToggleBtn = document.getElementById('win-toggle-btn')!;
 const winForm = document.getElementById('win-form') as HTMLFormElement;
 const winInput = document.getElementById('win-input') as HTMLInputElement;
 const winList = document.getElementById('win-list')!;
+const stickerCount = document.getElementById('sticker-count')!;
+const popupStickerGrid = document.getElementById('popup-sticker-grid')!;
 const homeFeedback = document.getElementById('home-feedback')!;
 const playFeedback = document.getElementById('play-feedback')!;
 const playLaunchToyBtn = document.getElementById('play-launch-toy-btn')!;
@@ -92,6 +101,8 @@ const breakInput = document.getElementById('break-input') as HTMLInputElement;
 const presetBtns = Array.from(document.querySelectorAll('.preset-btn')) as HTMLButtonElement[];
 const strictnessHint = document.getElementById('strictness-hint')!;
 const strictnessBtns = Array.from(document.querySelectorAll('#strictness-group button')) as HTMLButtonElement[];
+const interventionHint = document.getElementById('intervention-hint')!;
+const interventionBtns = Array.from(document.querySelectorAll('#intervention-group button')) as HTMLButtonElement[];
 const startBtn = document.getElementById('start-btn')!;
 const pauseBtn = document.getElementById('pause-btn')!;
 const stopBtn = document.getElementById('stop-btn')!;
@@ -143,6 +154,7 @@ const aiPillText = document.getElementById('ai-pill-text')!;
 
 let snapshot: PurrBapSnapshot | null = null;
 let selectedStrictness: StrictnessLevel = 'balanced';
+let selectedIntervention: InterventionStyle = 'swat';
 let selectedBreed: CatBreed = 'calico';
 let selectedPersona: CatPersona = 'female';
 let selectedAccessory: CatAccessory = 'none';
@@ -312,7 +324,16 @@ function renderCatViews(): void {
   miniCatName.textContent = title;
   miniCatSub.textContent = breed.vibe;
 
-  for (const btn of breedBtns) {
+  for (const btn of interventionBtns) {
+  btn.addEventListener('click', async () => {
+    selectedIntervention = (btn.dataset.style as InterventionStyle) === 'gentle' ? 'gentle' : 'swat';
+    if (snapshot) snapshot.settings.interventionStyle = selectedIntervention;
+    renderStrictness();
+    await send({ type: 'UPDATE_SETTINGS', patch: { interventionStyle: selectedIntervention } });
+  });
+}
+
+for (const btn of breedBtns) {
     const active = btn.dataset.breed === selectedBreed;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-pressed', String(active));
@@ -355,6 +376,22 @@ function renderCatViews(): void {
   });
 }
 
+function renderScrapbook(): void {
+  if (!snapshot) return;
+  const statuses = getStickerStatuses(snapshot.habit, snapshot.stats);
+  const earnedTotal = statuses.filter((s) => s.earned).length;
+  stickerCount.textContent = String(earnedTotal);
+  popupStickerGrid.innerHTML = statuses
+    .map(
+      (s) => `
+      <div class="sticker-tile${s.earned ? ' earned' : ' locked'}" title="${escapeHtml(s.earned ? `${s.title}: earned (${s.desc})` : `${s.title}: ${s.desc}`)}" aria-label="${escapeHtml(s.title)} ${s.earned ? 'earned' : 'locked'}">
+        ${buildStickerSvg(s.id, s.earned)}
+        <span class="sticker-name">${escapeHtml(s.title)}</span>
+      </div>`
+    )
+    .join('');
+}
+
 function renderStrictness(): void {
   for (const btn of strictnessBtns) {
     const active = btn.dataset.level === selectedStrictness;
@@ -362,6 +399,12 @@ function renderStrictness(): void {
     btn.setAttribute('aria-pressed', String(active));
   }
   strictnessHint.textContent = STRICTNESS_HINTS[selectedStrictness];
+  for (const btn of interventionBtns) {
+    const active = btn.dataset.style === selectedIntervention;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
+  interventionHint.textContent = INTERVENTION_HINTS[selectedIntervention];
 }
 
 function renderQueue(): void {
@@ -426,6 +469,7 @@ function render(): void {
   const { session, settings, stats, habit } = snapshot;
 
   selectedStrictness = settings.strictness;
+  selectedIntervention = settings.interventionStyle ?? 'swat';
   selectedBreed = settings.catBreed;
   selectedPersona = settings.catPersona;
   selectedAccessory = settings.catAccessory;
@@ -445,6 +489,7 @@ function render(): void {
 
   renderStrictness();
   renderCatViews();
+  renderScrapbook();
   renderQueue();
 
   if (snapshot.geminiNanoAvailable && settings.geminiNanoEnabled) {
@@ -740,6 +785,15 @@ for (const btn of strictnessBtns) {
     selectedStrictness = level;
     renderStrictness();
     await send({ type: 'UPDATE_SETTINGS', patch: { strictness: level } });
+  });
+}
+
+for (const btn of interventionBtns) {
+  btn.addEventListener('click', async () => {
+    selectedIntervention = (btn.dataset.style as InterventionStyle) === 'gentle' ? 'gentle' : 'swat';
+    if (snapshot) snapshot.settings.interventionStyle = selectedIntervention;
+    renderStrictness();
+    await send({ type: 'UPDATE_SETTINGS', patch: { interventionStyle: selectedIntervention } });
   });
 }
 

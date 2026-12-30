@@ -335,6 +335,7 @@ if (!win.__purrbapLoaded) {
       roomTheme: snap.settings.roomTheme,
       roomProps: snap.settings.roomProps,
       showRoomOnPages: snap.settings.showRoomOnPages,
+      interventionStyle: snap.settings.interventionStyle,
       activeToy: snap.habit.activeToy
     });
     if (lastActiveStudying) {

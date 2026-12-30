@@ -5,6 +5,7 @@ import { SEARCH_ENGINE_URLS } from '../shared/constants';
 import { computeGaze } from '../shared/eye-geometry';
 import { formatClock } from '../shared/format';
 import { ROOM_THEMES, ROOM_THEME_LIST, buildRoomDioramaSvg } from '../shared/room-themes';
+import { getStickerStatuses } from '../shared/stickers';
 import type { CompanionLang, PurrBapSnapshot, RoomProp, RoomTheme, RuntimeRequest, SearchEngine, TypingSoundStyle } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
@@ -113,7 +114,9 @@ async function load(): Promise<void> {
         ? 'Break time. Stretch and hydrate.'
         : `${getDayGreeting(companionLang)}${catName ? ` (${catName})` : ''}`;
 
-  statsEl.textContent = `${stats.tabsBapped} tabs bapped today | ${stats.focusMinutes}m focused`;
+  const stickers = getStickerStatuses(habit, stats);
+  const earnedCount = stickers.filter((s) => s.earned).length;
+  statsEl.textContent = `${stats.tabsBapped} tabs bapped today | ${stats.focusMinutes}m focused | ${earnedCount}/${stickers.length} stickers`;
 
   if (habit.parkedTabs.length === 0) {
     queueWrap.classList.add('hidden');

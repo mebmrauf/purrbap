@@ -465,6 +465,11 @@
   line-height: 1.4;
 }
 
+.pb-bubble[data-style="gentle"] {
+  background: #f4faf5;
+  border-color: #3b7250;
+}
+
 .pb-bubble.pb-hidden {
   display: none;
 }

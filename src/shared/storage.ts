@@ -11,7 +11,8 @@ import {
   weekStartKey
 } from './constants';
 import { clampInt, isSafeHttpUrl, sanitizeNonNegInt } from './format';
-import type { CatAccessory, DailyStats, HabitData, ParkedTab, RoomProp, RoomTheme, SearchEngine, SessionState, Settings } from './types';
+import { STICKERS, mergeEarnedStickers } from './stickers';
+import type { CatAccessory, DailyStats, HabitData, InterventionStyle, ParkedTab, RoomProp, RoomTheme, SearchEngine, SessionState, Settings } from './types';
 
 // Per-key promise queue to prevent concurrent read-modify-write clobbering
 const keyLocks = new Map<string, Promise<unknown>>();
@@ -31,6 +32,7 @@ const VALID_ACCESSORIES = new Set(Object.keys(ACCESSORY_COSTS) as CatAccessory[]
 const VALID_SEARCH_ENGINES = new Set<SearchEngine>(['duckduckgo', 'brave', 'bing', 'google']);
 const VALID_ROOM_THEMES = new Set<RoomTheme>(['study', 'sunny', 'rainy', 'moonlit', 'garden', 'booknook']);
 const VALID_ROOM_PROPS = new Set<RoomProp>(['window', 'plant', 'lamp', 'books', 'rug', 'garland']);
+const VALID_STICKERS = new Set<string>(STICKERS.map((s) => s.id));
 
 function sanitizeParkedTabs(raw: unknown): ParkedTab[] {
   if (!Array.isArray(raw)) return [];
@@ -115,6 +117,9 @@ export async function loadSettings(): Promise<Settings> {
     ? Array.from(new Set(stored.roomProps.filter((p): p is RoomProp => typeof p === 'string' && VALID_ROOM_PROPS.has(p as RoomProp))))
     : defaults.roomProps;
 
+  const rawIntervention = stored?.interventionStyle as InterventionStyle | undefined;
+  const interventionStyle: InterventionStyle = rawIntervention === 'gentle' || rawIntervention === 'swat' ? rawIntervention : defaults.interventionStyle;
+
   const rawVersion = typeof stored?.settingsVersion === 'number' && Number.isFinite(stored.settingsVersion)
     ? stored.settingsVersion
     : 1;
@@ -151,6 +156,7 @@ export async function loadSettings(): Promise<Settings> {
     roomTheme,
     roomProps,
     showRoomOnPages: stored?.showRoomOnPages ?? defaults.showRoomOnPages,
+    interventionStyle,
     catName: typeof stored?.catName === 'string' ? stored.catName.trim().slice(0, 24) : '',
     customAllowHosts: Array.isArray(stored?.customAllowHosts)
       ? stored.customAllowHosts.filter((h): h is string => typeof h === 'string').slice(0, 200)
@@ -284,12 +290,25 @@ export async function loadHabit(): Promise<HabitData> {
     activeToy:
       stored?.activeToy === 'butterfly' || stored?.activeToy === 'feather' || stored?.activeToy === 'yarn'
         ? stored.activeToy
-        : 'yarn'
+        : 'yarn',
+    earnedStickers: Array.from(
+      new Set([
+        'first-hello',
+        ...(Array.isArray(stored?.earnedStickers)
+          ? stored.earnedStickers.filter((id): id is string => typeof id === 'string' && VALID_STICKERS.has(id))
+          : [])
+      ])
+    ),
+    totalFocusMinutes: sanitizeNonNegInt(stored?.totalFocusMinutes, 0, 1_000_000)
   };
 }
 
 export async function saveHabit(habit: HabitData): Promise<void> {
-  await chrome.storage.local.set({ [STORAGE_KEYS.HABIT]: habit });
+  const nextHabit: HabitData = {
+    ...habit,
+    earnedStickers: mergeEarnedStickers(habit)
+  };
+  await chrome.storage.local.set({ [STORAGE_KEYS.HABIT]: nextHabit });
 }
 
 export function updateHabit(updater: (current: HabitData) => HabitData | Promise<HabitData>): Promise<HabitData> {

@@ -5,7 +5,8 @@ import { ACCESSORY_COSTS } from '../shared/constants';
 import { escapeHtml } from '../shared/format';
 import { normalizeHost } from '../shared/hash';
 import { ROOM_PROPS, ROOM_PROP_LIST, ROOM_THEMES, ROOM_THEME_LIST, buildRoomDioramaSvg } from '../shared/room-themes';
-import type { CatAccessory, CatBreed, CatPersona, CompanionLang, HabitData, PurrBapSnapshot, RoomProp, RoomTheme, RuntimeRequest, SearchEngine, Settings, SoundscapeType, TypingSoundStyle } from '../shared/types';
+import { buildStickerSvg, getStickerStatuses } from '../shared/stickers';
+import type { CatAccessory, CatBreed, CatPersona, CompanionLang, HabitData, InterventionStyle, PurrBapSnapshot, RoomProp, RoomTheme, RuntimeRequest, SearchEngine, Settings, SoundscapeType, TypingSoundStyle } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
@@ -19,6 +20,7 @@ const defaultDuration = document.getElementById('default-duration') as HTMLInput
 const defaultBreak = document.getElementById('default-break') as HTMLInputElement;
 const excuseMinutes = document.getElementById('excuse-minutes') as HTMLInputElement;
 const searchEngineSelect = document.getElementById('search-engine-select') as HTMLSelectElement;
+const interventionStyleSelect = document.getElementById('intervention-style-select') as HTMLSelectElement;
 const soundEnabled = document.getElementById('sound-enabled') as HTMLInputElement;
 const quietMode = document.getElementById('quiet-mode') as HTMLInputElement;
 const sfxVol = document.getElementById('sfx-vol') as HTMLInputElement;
@@ -60,6 +62,8 @@ const roomThemePicker = document.getElementById('room-theme-picker')!;
 const roomPropsPicker = document.getElementById('room-props-picker')!;
 const showRoomOnPages = document.getElementById('show-room-on-pages') as HTMLInputElement;
 const optionsTreats = document.getElementById('options-treats')!;
+const optionsStickerCount = document.getElementById('options-sticker-count')!;
+const optionsStickerGrid = document.getElementById('options-sticker-grid')!;
 const wardrobeMsg = document.getElementById('wardrobe-msg')!;
 const nanoStatusText = document.getElementById('nano-status-text')!;
 const geminiNanoToggle = document.getElementById('gemini-nano-toggle') as HTMLInputElement;
@@ -420,6 +424,7 @@ async function loadAll(): Promise<void> {
   defaultBreak.value = String(snap.settings.defaultBreakMinutes);
   excuseMinutes.value = String(snap.settings.excusePassMinutes);
   searchEngineSelect.value = snap.settings.searchEngine ?? 'duckduckgo';
+  interventionStyleSelect.value = snap.settings.interventionStyle ?? 'swat';
   soundEnabled.checked = snap.settings.soundEnabled;
   quietMode.checked = Boolean(snap.settings.quietMode);
   sfxVol.value = String(snap.settings.sfxVolume ?? 0.85);
@@ -446,6 +451,20 @@ async function loadAll(): Promise<void> {
   renderAi(snap.settings);
   renderStats(snap);
   renderHeatmap(snap.habit);
+  const stickerStatuses = getStickerStatuses(snap.habit, snap.stats);
+  optionsStickerCount.textContent = `${stickerStatuses.filter((s) => s.earned).length} / ${stickerStatuses.length} earned`;
+  optionsStickerGrid.innerHTML = stickerStatuses
+    .map(
+      (s) => `
+      <div class="options-sticker-card${s.earned ? ' earned' : ' locked'}">
+        ${buildStickerSvg(s.id, s.earned)}
+        <div class="options-sticker-copy">
+          <strong>${escapeHtml(s.title)}</strong>
+          <span>${escapeHtml(s.earned ? 'Earned' : s.desc)}</span>
+        </div>
+      </div>`
+    )
+    .join('');
   whiskerLetterText.textContent = buildWhiskerLetter(
     snap.habit,
     snap.stats,
@@ -485,6 +504,7 @@ function collectFormPatch(): Partial<Settings> {
     defaultBreakMinutes: brk,
     excusePassMinutes: excuse,
     searchEngine: (searchEngineSelect.value as SearchEngine) || 'duckduckgo',
+    interventionStyle: (interventionStyleSelect.value as InterventionStyle) || 'swat',
     soundEnabled: soundEnabled.checked,
     typingSound: (typingSoundSelect.value as TypingSoundStyle) || 'thock',
     respectPinnedTabs: respectPinned.checked,
@@ -526,6 +546,13 @@ companionLangSelect.addEventListener('change', () => {
 });
 searchEngineSelect.addEventListener('change', () => {
   void patchSettings({ searchEngine: (searchEngineSelect.value as SearchEngine) || 'duckduckgo' }, 'Search engine updated');
+});
+interventionStyleSelect.addEventListener('change', () => {
+  const style = (interventionStyleSelect.value as InterventionStyle) || 'swat';
+  void patchSettings(
+    { interventionStyle: style },
+    style === 'gentle' ? 'Focus style set to Gentle Nudge' : 'Focus style set to Classic Swat'
+  );
 });
 geminiNanoToggle.addEventListener('change', () => {
   void patchSettings({ geminiNanoEnabled: geminiNanoToggle.checked }, 'Built-in AI setting saved');

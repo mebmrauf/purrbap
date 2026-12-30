@@ -245,6 +245,7 @@ export function createDefaultSettings(): Settings {
   return {
     settingsVersion: SETTINGS_VERSION,
     strictness: 'balanced',
+    interventionStyle: 'swat',
     soundEnabled: true,
     quietMode: false,
     sfxVolume: 0.85,
@@ -318,7 +319,9 @@ export function createDefaultHabit(): HabitData {
     giftsReceived: 0,
     careActionsWeek: 0,
     careWeekStart: weekStartKey(),
-    activeToy: 'yarn'
+    activeToy: 'yarn',
+    earnedStickers: ['first-hello'],
+    totalFocusMinutes: 0
   };
 }
 

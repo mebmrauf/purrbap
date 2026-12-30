@@ -95,6 +95,7 @@ const VALID_PERSONAS = new Set(['female', 'male', 'classic']);
 const VALID_ACCESSORIES = new Set(Object.keys(ACCESSORY_COSTS));
 const VALID_LANGS = new Set(['en', 'banglish', 'bn']);
 const VALID_STRICTNESS = new Set(['chill', 'balanced', 'strict']);
+const VALID_INTERVENTIONS = new Set(['gentle', 'swat']);
 const VALID_SOUNDSCAPES = new Set(['off', 'rain', 'brown', 'breeze', 'fireplace', 'night']);
 const VALID_TYPING_SOUNDS = new Set(['thock', 'typewriter', 'marimba', 'off']);
 const VALID_SEARCH_ENGINES = new Set<SearchEngine>(['duckduckgo', 'brave', 'bing', 'google']);
@@ -171,6 +172,7 @@ function buildBaseOverlay(
     roomTheme: settings.roomTheme,
     roomProps: settings.roomProps,
     showRoomOnPages: settings.showRoomOnPages,
+    interventionStyle: settings.interventionStyle,
     activeToy
   };
 }
@@ -222,6 +224,9 @@ function sanitizeSettingsPatch(rawPatch: unknown): Partial<Settings> {
 
   if (typeof p.strictness === 'string' && VALID_STRICTNESS.has(p.strictness)) {
     out.strictness = p.strictness as Settings['strictness'];
+  }
+  if (typeof p.interventionStyle === 'string' && VALID_INTERVENTIONS.has(p.interventionStyle)) {
+    out.interventionStyle = p.interventionStyle as Settings['interventionStyle'];
   }
   if (typeof p.soundEnabled === 'boolean') out.soundEnabled = p.soundEnabled;
   if (typeof p.quietMode === 'boolean') out.quietMode = p.quietMode;
@@ -403,7 +408,7 @@ async function handlePageMeta(rawMeta: PageMeta, tabId: number): Promise<void> {
 
   await updateHabit((cur) => recordHabitDrift(cur, now));
 
-  if (effectiveAction === 'swat') {
+  if (effectiveAction === 'swat' && settings.interventionStyle !== 'gentle') {
     await safeSendToTab(tabId, {
       ...buildBaseOverlay(updatedSession, settings, 'swatting', habit.activeToy),
       warning: {
@@ -560,7 +565,11 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
           focusMinutes: cur.focusMinutes + nextSession.durationMinutes,
           bestStreakMinutes: Math.max(cur.bestStreakMinutes, nextSession.durationMinutes)
         })),
-        updateHabit((cur) => ({ ...awardTreats(cur, 10), bondXp: cur.bondXp + 15 }))
+        updateHabit((cur) => ({
+          ...awardTreats(cur, 10),
+          bondXp: cur.bondXp + 15,
+          totalFocusMinutes: (cur.totalFocusMinutes ?? 0) + nextSession.durationMinutes
+        }))
       ]);
       await clearExcuseAlarms();
     }

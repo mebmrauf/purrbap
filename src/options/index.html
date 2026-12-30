@@ -62,6 +62,96 @@
           </section>
 
           <section class="card">
+            <h2>Site Rules</h2>
+            <div class="grid-2">
+              <div>
+                <label class="label" for="allow-hosts">Always allow (one host per line)</label>
+                <textarea id="allow-hosts" class="textarea" rows="5" placeholder="notion.so&#10;myuniversity.edu"></textarea>
+              </div>
+              <div>
+                <label class="label" for="block-hosts">Always block (one host per line)</label>
+                <textarea id="block-hosts" class="textarea" rows="5" placeholder="instagram.com&#10;tiktok.com"></textarea>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="col-stack">
+          <section class="card">
+            <h2>Behavior & Companion</h2>
+            <div class="grid-3">
+              <div>
+                <label class="label" for="default-duration">Default focus (min)</label>
+                <input id="default-duration" class="input" type="number" min="1" max="180" />
+              </div>
+              <div>
+                <label class="label" for="default-break">Default break (min)</label>
+                <input id="default-break" class="input" type="number" min="1" max="60" />
+              </div>
+              <div>
+                <label class="label" for="excuse-minutes">Excuse pass (min)</label>
+                <input id="excuse-minutes" class="input" type="number" min="1" max="15" />
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-top:0.75rem;">
+              <div>
+                <label class="label" for="search-engine-select">Optional Focus Tab search engine</label>
+                <select id="search-engine-select" class="input">
+                  <option value="duckduckgo">DuckDuckGo (privacy-first default)</option>
+                  <option value="brave">Brave Search</option>
+                  <option value="bing">Bing</option>
+                  <option value="google">Google</option>
+                </select>
+              </div>
+              <div>
+                <label class="label" for="intervention-style-select">Focus intervention style</label>
+                <select id="intervention-style-select" class="input">
+                  <option value="swat">Classic Swat (playful paw swat)</option>
+                  <option value="gentle">Gentle Nudge (soft reminder only)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="checks">
+              <label class="toggle">
+                <input type="checkbox" id="respect-pinned" />
+                <span>Redirect pinned tabs instead of closing them</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="show-idle" />
+                <span>Keep PurrBap hanging out on pages even when no focus session is running</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="wellness-nudges" />
+                <span>Gentle wellness reminders (water, stretch, 20-20-20 eye rest) every 25 min</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="partner-cat" />
+                <span>Show a cute partner cat keeping your companion company</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="roaming-cat" />
+                <span>Let your cat gently stroll along the corner while hanging out</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="auto-pause-blur" />
+                <span>Auto-pause timer when leaving the browser for another app window</span>
+              </label>
+            </div>
+
+            <div class="btn-group">
+              <button id="reset-stats-btn" class="btn-secondary">Reset today's stats</button>
+              <button id="open-focus-tab-btn" class="btn-secondary">Open Focus Tab</button>
+              <button id="copy-focus-tab-btn" class="btn-secondary">Copy Tab URL</button>
+              <button id="export-backup-btn" class="btn-secondary">Export JSON</button>
+              <button id="import-backup-btn" class="btn-secondary">Import JSON</button>
+              <input id="import-backup-file" type="file" accept="application/json,.json" class="hidden" />
+              <span id="focus-tab-msg" class="muted" aria-live="polite" style="font-size:0.75rem;"></span>
+            </div>
+          </section>
+
+          <section class="card">
             <h2>Sound & Atmosphere</h2>
             <p class="desc">Keep the popup calm and tune your typing clicks and soothing background audio here.</p>
             <div class="checks" style="margin:12px 0;">
@@ -106,87 +196,6 @@
             <div class="volume-row">
               <label class="label" for="soundscape-vol" style="margin:0;white-space:nowrap;">Background volume</label>
               <input id="soundscape-vol" type="range" min="0" max="1" step="0.05" value="0.35" class="range-input" />
-            </div>
-          </section>
-        </div>
-
-        <div class="col-stack">
-          <section class="card">
-            <h2>Behavior & Companion</h2>
-            <div class="grid-3">
-              <div>
-                <label class="label" for="default-duration">Default focus (min)</label>
-                <input id="default-duration" class="input" type="number" min="1" max="180" />
-              </div>
-              <div>
-                <label class="label" for="default-break">Default break (min)</label>
-                <input id="default-break" class="input" type="number" min="1" max="60" />
-              </div>
-              <div>
-                <label class="label" for="excuse-minutes">Excuse pass (min)</label>
-                <input id="excuse-minutes" class="input" type="number" min="1" max="15" />
-              </div>
-            </div>
-
-            <div style="margin-top:0.75rem;">
-              <label class="label" for="search-engine-select">Optional Focus Tab search engine</label>
-              <select id="search-engine-select" class="input">
-                <option value="duckduckgo">DuckDuckGo (privacy-first default)</option>
-                <option value="brave">Brave Search</option>
-                <option value="bing">Bing</option>
-                <option value="google">Google</option>
-              </select>
-            </div>
-
-            <div class="checks">
-              <label class="toggle">
-                <input type="checkbox" id="respect-pinned" />
-                <span>Redirect pinned tabs instead of closing them</span>
-              </label>
-              <label class="toggle">
-                <input type="checkbox" id="show-idle" />
-                <span>Keep PurrBap hanging out on pages even when no focus session is running</span>
-              </label>
-              <label class="toggle">
-                <input type="checkbox" id="wellness-nudges" />
-                <span>Gentle wellness reminders (water, stretch, 20-20-20 eye rest) every 25 min</span>
-              </label>
-              <label class="toggle">
-                <input type="checkbox" id="partner-cat" />
-                <span>Show a cute partner cat keeping your companion company</span>
-              </label>
-              <label class="toggle">
-                <input type="checkbox" id="roaming-cat" />
-                <span>Let your cat gently stroll along the corner while hanging out</span>
-              </label>
-              <label class="toggle">
-                <input type="checkbox" id="auto-pause-blur" />
-                <span>Auto-pause timer when leaving the browser for another app window</span>
-              </label>
-            </div>
-
-            <div class="btn-group">
-              <button id="reset-stats-btn" class="btn-secondary">Reset today's stats</button>
-              <button id="open-focus-tab-btn" class="btn-secondary">Open Focus Tab</button>
-              <button id="copy-focus-tab-btn" class="btn-secondary">Copy Tab URL</button>
-              <button id="export-backup-btn" class="btn-secondary">Export JSON</button>
-              <button id="import-backup-btn" class="btn-secondary">Import JSON</button>
-              <input id="import-backup-file" type="file" accept="application/json,.json" class="hidden" />
-              <span id="focus-tab-msg" class="muted" aria-live="polite" style="font-size:0.75rem;"></span>
-            </div>
-          </section>
-
-          <section class="card">
-            <h2>Site Rules</h2>
-            <div class="grid-2">
-              <div>
-                <label class="label" for="allow-hosts">Always allow (one host per line)</label>
-                <textarea id="allow-hosts" class="textarea" rows="5" placeholder="notion.so&#10;myuniversity.edu"></textarea>
-              </div>
-              <div>
-                <label class="label" for="block-hosts">Always block (one host per line)</label>
-                <textarea id="block-hosts" class="textarea" rows="5" placeholder="instagram.com&#10;tiktok.com"></textarea>
-              </div>
             </div>
           </section>
 
@@ -245,6 +254,12 @@
         </div>
 
         <section class="card span-full">
+          <div class="wardrobe-head" style="margin-top:0;margin-bottom:0.5rem;">
+            <h2 style="margin:0;">Scrapbook & Stickers</h2>
+            <span class="treat-badge" id="options-sticker-count">1 / 8 earned</span>
+          </div>
+          <p class="desc" style="margin-bottom:0.75rem;">Stickers celebrate small moments and stay yours forever, even if you miss a day.</p>
+          <div class="options-sticker-grid" id="options-sticker-grid" style="margin-bottom:1.25rem;"></div>
           <div class="wardrobe-head" style="margin-top:0;margin-bottom:0.5rem;">
             <h2 style="margin:0;">Weekly Whisker Letter</h2>
             <button type="button" id="ask-gift-btn" class="btn-secondary">Ask cat for a little gift</button>

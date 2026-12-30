@@ -1053,17 +1053,26 @@ export class PurrBapOverlay {
     this.startBlinkLoop();
 
     if (this.currentState?.mood === 'warning' && msg.warning) {
-      playWarningChirp(this.isSoundOn());
+      if (msg.interventionStyle === 'gentle') {
+        this.setExpression('comforting', 4500);
+      } else {
+        playWarningChirp(this.isSoundOn());
+      }
       this.renderWarningBubble(msg.warning);
     } else if (msg.mood === 'swatting' && msg.warning) {
-      this.bubble.classList.add('pb-hidden');
-      this.launchFullScreenSwat(msg.breed);
-      playSoftBap(this.isSoundOn());
-      const { hostname, reason, url, title } = msg.warning;
-      this.swatTimer = window.setTimeout(() => {
-        this.removeSwatLayer();
-        this.callbacks.onSwatDone(hostname, reason, url, title);
-      }, 720);
+      if (msg.interventionStyle === 'gentle') {
+        this.setExpression('comforting', 3000);
+        this.renderWarningBubble({ ...msg.warning, countdownSeconds: Math.max(4, msg.warning.countdownSeconds) });
+      } else {
+        this.bubble.classList.add('pb-hidden');
+        this.launchFullScreenSwat(msg.breed);
+        playSoftBap(this.isSoundOn());
+        const { hostname, reason, url, title } = msg.warning;
+        this.swatTimer = window.setTimeout(() => {
+          this.removeSwatLayer();
+          this.callbacks.onSwatDone(hostname, reason, url, title);
+        }, 720);
+      }
     } else if (msg.mood === 'staring') {
       this.renderStareBubble(msg.stareReason ?? 'Back to studying.');
       this.stareTimer = window.setTimeout(() => {
@@ -1103,28 +1112,36 @@ export class PurrBapOverlay {
 
   private renderWarningBubble(warning: NonNullable<OverlayPushMessage['warning']>): void {
     if (!this.bubble) return;
+    const isGentle = this.currentState?.interventionStyle === 'gentle';
+    this.bubble.dataset.style = isGentle ? 'gentle' : 'swat';
     this.warningRemaining = warning.countdownSeconds;
     this.bubble.classList.remove('pb-hidden');
     const persona = CAT_PERSONAS[this.currentState?.persona ?? 'female'];
-    const headerTitle = warning.isRabbitHole
-      ? 'Rabbit hole detected'
-      : `${persona.warnLead} (Strike ${warning.strike})`;
+    const headerTitle = isGentle
+      ? 'Gentle nudge'
+      : warning.isRabbitHole
+        ? 'Rabbit hole detected'
+        : `${persona.warnLead} (Strike ${warning.strike})`;
 
     const goalLine = this.currentState?.goal
       ? `Current goal: ${escapeHtml(this.currentState.goal)}`
       : 'Stay focused on your study session.';
+
+    const bodyLine = isGentle
+      ? `${escapeHtml(warning.reason)}. Take a breath and head back whenever ready.`
+      : `${escapeHtml(warning.reason)}. ${goalLine}`;
 
     const safeExcuseMinutes = clampInt(warning.excuseMinutes, 1, 15, 2);
     this.bubble.innerHTML = `
       <div class="pb-bubble-header">
         ${ICONS.shield}
         <span>${escapeHtml(headerTitle)}</span>
-        <span class="pb-warn-count" style="margin-left:auto;color:#a94326;">${Math.max(0, Math.round(this.warningRemaining))}s</span>
+        <span class="pb-warn-count" style="margin-left:auto;color:${isGentle ? '#3b7250' : '#a94326'};">${Math.max(0, Math.round(this.warningRemaining))}s</span>
       </div>
-      <p class="pb-bubble-reason">${escapeHtml(warning.reason)}. ${goalLine}</p>
+      <p class="pb-bubble-reason">${bodyLine}</p>
       <div class="pb-bubble-actions">
         <button class="pb-btn pb-btn-primary" data-action="park-break">Park for break</button>
-        <button class="pb-btn" data-action="close-now">Close</button>
+        <button class="pb-btn" data-action="close-now">${isGentle ? 'Close quietly' : 'Close'}</button>
         ${warning.allowExcuse ? `<button class="pb-btn" data-action="show-excuse">${safeExcuseMinutes}m pass</button>` : ''}
       </div>
       <div class="pb-excuse-slot"></div>
@@ -1132,12 +1149,17 @@ export class PurrBapOverlay {
 
     this.bubble.querySelector('[data-action="park-break"]')?.addEventListener('click', () => {
       this.clearActionTimers();
-      playSoftBap(this.isSoundOn());
+      if (!isGentle) playSoftBap(this.isSoundOn());
       this.callbacks.onParkTab(warning.url, warning.title, warning.hostname, warning.reason);
     });
 
     this.bubble.querySelector('[data-action="close-now"]')?.addEventListener('click', () => {
-      this.triggerSwatVisual(warning.hostname, warning.reason, warning.url, warning.title);
+      if (isGentle) {
+        this.clearActionTimers();
+        this.callbacks.onWarningTimeout(warning.hostname, warning.reason, warning.url, warning.title);
+      } else {
+        this.triggerSwatVisual(warning.hostname, warning.reason, warning.url, warning.title);
+      }
     });
 
     this.bubble.querySelector('[data-action="show-excuse"]')?.addEventListener('click', () => {
@@ -1183,7 +1205,11 @@ export class PurrBapOverlay {
       if (countEl) countEl.textContent = `${Math.max(0, this.warningRemaining)}s`;
       if (this.warningRemaining <= 0) {
         this.clearActionTimers();
-        this.triggerSwatVisual(warning.hostname, warning.reason, warning.url, warning.title);
+        if (isGentle) {
+          this.callbacks.onParkTab(warning.url, warning.title, warning.hostname, warning.reason);
+        } else {
+          this.triggerSwatVisual(warning.hostname, warning.reason, warning.url, warning.title);
+        }
       }
     }, 1000);
   }
