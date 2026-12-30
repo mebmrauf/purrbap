@@ -71,6 +71,14 @@ export class PurrBapOverlay {
 
     const bubble = document.createElement('div');
     bubble.className = 'pb-bubble pb-hidden';
+    // Prevent host sites (e.g. YouTube shortcuts like p/k/f/m/space) from stealing keys typed in our Shadow DOM inputs
+    for (const evtName of ['keydown', 'keyup', 'keypress'] as const) {
+      bubble.addEventListener(evtName, (e) => {
+        if ((e.target as HTMLElement | null)?.closest('input, textarea')) {
+          e.stopPropagation();
+        }
+      });
+    }
 
     const stage = document.createElement('div');
     stage.className = 'pb-stage';
