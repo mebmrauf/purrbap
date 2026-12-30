@@ -1,8 +1,9 @@
+import { playKeyTap } from '../content/sound';
 import { BREED_LIST, CAT_BREEDS, CAT_PERSONAS, PERSONA_LIST, buildCatSvg } from '../shared/cat-profiles';
 import { getBondInfo } from '../shared/companion';
 import { ACCESSORY_COSTS } from '../shared/constants';
 import { normalizeHost } from '../shared/hash';
-import type { CatAccessory, CatBreed, CatPersona, CompanionLang, HabitData, PurrBapSnapshot, RuntimeRequest, Settings } from '../shared/types';
+import type { CatAccessory, CatBreed, CatPersona, CompanionLang, HabitData, PurrBapSnapshot, RuntimeRequest, Settings, SoundscapeType, TypingSoundStyle } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
@@ -17,6 +18,10 @@ const defaultDuration = document.getElementById('default-duration') as HTMLInput
 const defaultBreak = document.getElementById('default-break') as HTMLInputElement;
 const excuseMinutes = document.getElementById('excuse-minutes') as HTMLInputElement;
 const soundEnabled = document.getElementById('sound-enabled') as HTMLInputElement;
+const typingSoundSelect = document.getElementById('typing-sound-select') as HTMLSelectElement;
+const previewTypingBtn = document.getElementById('preview-typing-btn')!;
+const soundscapeSelect = document.getElementById('soundscape-select') as HTMLSelectElement;
+const soundscapeVol = document.getElementById('soundscape-vol') as HTMLInputElement;
 const respectPinned = document.getElementById('respect-pinned') as HTMLInputElement;
 const showIdle = document.getElementById('show-idle') as HTMLInputElement;
 const wellnessNudges = document.getElementById('wellness-nudges') as HTMLInputElement;
@@ -339,6 +344,9 @@ async function loadAll(): Promise<void> {
   defaultBreak.value = String(snap.settings.defaultBreakMinutes);
   excuseMinutes.value = String(snap.settings.excusePassMinutes);
   soundEnabled.checked = snap.settings.soundEnabled;
+  typingSoundSelect.value = snap.settings.typingSound;
+  soundscapeSelect.value = snap.settings.soundscape;
+  soundscapeVol.value = String(snap.settings.soundscapeVolume);
   respectPinned.checked = snap.settings.respectPinnedTabs;
   showIdle.checked = snap.settings.showWhenIdle;
   wellnessNudges.checked = snap.settings.wellnessNudgesEnabled;
@@ -388,6 +396,7 @@ function collectFormPatch(): Partial<Settings> {
     defaultBreakMinutes: brk,
     excusePassMinutes: excuse,
     soundEnabled: soundEnabled.checked,
+    typingSound: (typingSoundSelect.value as TypingSoundStyle) || 'thock',
     respectPinnedTabs: respectPinned.checked,
     showWhenIdle: showIdle.checked,
     wellnessNudgesEnabled: wellnessNudges.checked,
@@ -426,6 +435,44 @@ focusLensToggle.addEventListener('change', () => {
 });
 soundEnabled.addEventListener('change', () => {
   void patchSettings({ soundEnabled: soundEnabled.checked }, 'Sound setting saved');
+});
+typingSoundSelect.addEventListener('change', () => {
+  const style = (typingSoundSelect.value as TypingSoundStyle) || 'thock';
+  void patchSettings({ typingSound: style }, 'Typing sound updated');
+  if (style !== 'off') playKeyTap(true, style);
+});
+previewTypingBtn.addEventListener('click', () => {
+  const style = (typingSoundSelect.value as TypingSoundStyle) || 'thock';
+  if (style === 'off') {
+    flashSaved('Typing sound is set to Silent');
+    return;
+  }
+  playKeyTap(true, style);
+  window.setTimeout(() => playKeyTap(true, style), 140);
+  window.setTimeout(() => playKeyTap(true, style), 290);
+});
+soundscapeSelect.addEventListener('change', async () => {
+  const soundscape = (soundscapeSelect.value as SoundscapeType) || 'off';
+  try {
+    const res = await send<{ ok: boolean; settings?: Settings }>({
+      type: 'SET_SOUNDSCAPE',
+      soundscape,
+      volume: Number(soundscapeVol.value)
+    });
+    if (res?.settings) currentSettings = res.settings;
+    flashSaved(soundscape === 'off' ? 'Background sound turned off' : 'Background sound updated');
+  } catch {
+    flashSaved('Could not update background sound.', true);
+  }
+});
+soundscapeVol.addEventListener('input', () => {
+  const soundscape = (soundscapeSelect.value as SoundscapeType) || 'off';
+  if (soundscape === 'off') return;
+  void send({
+    type: 'SET_SOUNDSCAPE',
+    soundscape,
+    volume: Number(soundscapeVol.value)
+  });
 });
 respectPinned.addEventListener('change', () => {
   void patchSettings({ respectPinnedTabs: respectPinned.checked }, 'Pinned tab rule saved');

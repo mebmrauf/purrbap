@@ -231,6 +231,7 @@ export function createDefaultSettings(): Settings {
     settingsVersion: SETTINGS_VERSION,
     strictness: 'balanced',
     soundEnabled: true,
+    typingSound: 'thock',
     showWhenIdle: true,
     wellnessNudgesEnabled: true,
     catMinimized: false,

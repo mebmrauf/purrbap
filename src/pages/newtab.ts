@@ -2,7 +2,7 @@ import { playKeyTap, playPurr, unlockAudio } from '../content/sound';
 import { buildCatSvg } from '../shared/cat-profiles';
 import { getDayGreeting, pickCompanionLine } from '../shared/companion';
 import { computeGaze } from '../shared/eye-geometry';
-import type { CompanionLang, PurrBapSnapshot, RuntimeRequest } from '../shared/types';
+import type { CompanionLang, PurrBapSnapshot, RuntimeRequest, TypingSoundStyle } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
@@ -26,6 +26,7 @@ const searchInput = document.getElementById('nt-search-input') as HTMLInputEleme
 const openSettingsBtn = document.getElementById('nt-open-settings')!;
 
 let soundEnabled = true;
+let typingSound: TypingSoundStyle = 'thock';
 let catName = '';
 let companionLang: CompanionLang = 'en';
 let typingTimer: number | null = null;
@@ -52,6 +53,7 @@ async function load(): Promise<void> {
   snapshot = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
   const { session, settings, stats, habit } = snapshot;
   soundEnabled = settings.soundEnabled;
+  typingSound = settings.typingSound;
   catName = settings.catName;
   companionLang = settings.companionLang;
 
@@ -195,7 +197,7 @@ window.addEventListener('pointerdown', unlockAudio, { passive: true, once: true 
 window.addEventListener('keydown', (e) => {
   unlockAudio();
   catWrap.dataset.typing = 'true';
-  playKeyTap(soundEnabled);
+  playKeyTap(soundEnabled, typingSound);
   const jitter = Math.round((Math.random() - 0.5) * 34);
   keyPop.textContent = keyLabel(e);
   keyPop.style.left = `calc(50% + ${jitter}px)`;

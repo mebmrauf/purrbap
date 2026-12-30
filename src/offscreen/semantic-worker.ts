@@ -24,9 +24,14 @@ let ambientCtx: AudioContext | null = null;
 let ambientGain: GainNode | null = null;
 let ambientSource: AudioBufferSourceNode | null = null;
 let ambientLfo: OscillatorNode | null = null;
+let ambientDetailTimer: number | null = null;
 let ambientActive: SoundscapeType = 'off';
 
 function stopAmbient(): void {
+  if (ambientDetailTimer !== null) {
+    clearTimeout(ambientDetailTimer);
+    ambientDetailTimer = null;
+  }
   try {
     ambientSource?.stop();
   } catch {
@@ -42,6 +47,59 @@ function stopAmbient(): void {
   ambientSource = null;
   ambientLfo = null;
   ambientActive = 'off';
+}
+
+function scheduleFireplaceCrackle(): void {
+  if (ambientActive !== 'fireplace' || !ambientCtx || !ambientGain) return;
+  const delayMs = 260 + Math.random() * 1050;
+  ambientDetailTimer = window.setTimeout(() => {
+    if (ambientActive !== 'fireplace' || !ambientCtx || !ambientGain) return;
+    const now = ambientCtx.currentTime;
+    const len = Math.floor(ambientCtx.sampleRate * (0.012 + Math.random() * 0.018));
+    const popBuf = ambientCtx.createBuffer(1, len, ambientCtx.sampleRate);
+    const ch = popBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+    }
+    const pop = ambientCtx.createBufferSource();
+    pop.buffer = popBuf;
+    const bp = ambientCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1100 + Math.random() * 1400;
+    bp.Q.value = 2.0;
+    const g = ambientCtx.createGain();
+    g.gain.value = 0.08 + Math.random() * 0.12;
+    pop.connect(bp);
+    bp.connect(g);
+    g.connect(ambientGain);
+    pop.start(now);
+    scheduleFireplaceCrackle();
+  }, delayMs);
+}
+
+function scheduleNightCrickets(): void {
+  if (ambientActive !== 'night' || !ambientCtx || !ambientGain) return;
+  const delayMs = 1300 + Math.random() * 2200;
+  ambientDetailTimer = window.setTimeout(() => {
+    if (ambientActive !== 'night' || !ambientCtx || !ambientGain) return;
+    const baseFreq = 3250 + Math.random() * 450;
+    const pulses = Math.random() > 0.4 ? 3 : 2;
+    for (let i = 0; i < pulses; i++) {
+      const start = ambientCtx.currentTime + i * 0.09;
+      const osc = ambientCtx.createOscillator();
+      const g = ambientCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq, start);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(0.032, start + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + 0.065);
+      osc.connect(g);
+      g.connect(ambientGain);
+      osc.start(start);
+      osc.stop(start + 0.07);
+    }
+    scheduleNightCrickets();
+  }, delayMs);
 }
 
 function setAmbientSoundscape(type: SoundscapeType, volume: number): void {
@@ -74,16 +132,16 @@ function setAmbientSoundscape(type: SoundscapeType, volume: number): void {
   const buffer = ambientCtx.createBuffer(1, length, sampleRate);
   const data = buffer.getChannelData(0);
 
-  if (type === 'brown') {
+  if (type === 'brown' || type === 'fireplace') {
     let lastOut = 0;
     for (let i = 0; i < length; i++) {
       const white = Math.random() * 2 - 1;
       data[i] = (lastOut + 0.02 * white) / 1.02;
       lastOut = data[i];
-      data[i] *= 2.6;
+      data[i] *= type === 'fireplace' ? 2.1 : 2.6;
     }
   } else {
-    // Warm pink noise base for both Rain and gentle Breeze
+    // Warm pink noise base for Rain, Breeze, and soft Night air
     let b0 = 0;
     let b1 = 0;
     let b2 = 0;
@@ -135,6 +193,18 @@ function setAmbientSoundscape(type: SoundscapeType, volume: number): void {
     ambientLfo = lfo;
     src.connect(lowpass);
     lowpass.connect(ambientGain);
+  } else if (type === 'fireplace') {
+    lowpass.frequency.value = 170;
+    src.connect(lowpass);
+    lowpass.connect(ambientGain);
+    ambientActive = type;
+    scheduleFireplaceCrackle();
+  } else if (type === 'night') {
+    lowpass.frequency.value = 260;
+    src.connect(lowpass);
+    lowpass.connect(ambientGain);
+    ambientActive = type;
+    scheduleNightCrickets();
   } else {
     lowpass.frequency.value = 320;
     src.connect(lowpass);

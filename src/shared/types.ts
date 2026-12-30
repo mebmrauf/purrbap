@@ -6,7 +6,9 @@ export type CatPersona = 'female' | 'male' | 'classic';
 
 export type CatAccessory = 'none' | 'headphones' | 'gradcap' | 'scarf' | 'sunglasses' | 'beret';
 
-export type SoundscapeType = 'off' | 'rain' | 'brown' | 'breeze';
+export type SoundscapeType = 'off' | 'rain' | 'brown' | 'breeze' | 'fireplace' | 'night';
+
+export type TypingSoundStyle = 'thock' | 'typewriter' | 'marimba' | 'off';
 
 export type CompanionLang = 'en' | 'banglish' | 'bn';
 
@@ -125,6 +127,7 @@ export interface Settings {
   settingsVersion?: number;
   strictness: StrictnessLevel;
   soundEnabled: boolean;
+  typingSound: TypingSoundStyle;
   showWhenIdle: boolean;
   wellnessNudgesEnabled: boolean;
   catMinimized: boolean;
@@ -198,6 +201,7 @@ export interface OverlayPushMessage {
   minimized: boolean;
   position: CatPosition;
   soundEnabled: boolean;
+  typingSound: TypingSoundStyle;
   warning?: {
     reason: string;
     countdownSeconds: number;

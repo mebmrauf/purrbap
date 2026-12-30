@@ -717,7 +717,7 @@ export class PurrBapOverlay {
     const now = Date.now();
     if (now - this.lastKeySoundAt > 85 && this.currentState?.soundEnabled) {
       this.lastKeySoundAt = now;
-      playKeyTap(true);
+      playKeyTap(true, this.currentState?.typingSound ?? 'thock');
     }
 
     if (this.typingTimeout !== null) clearTimeout(this.typingTimeout);

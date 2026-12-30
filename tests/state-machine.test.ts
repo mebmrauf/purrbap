@@ -160,10 +160,11 @@ describe('PurrBap session state machine', () => {
     expect(habit.bondXp).toBe(resetStreak.habit.bondXp + 10);
   });
 
-  it('defaults showWhenIdle and wellnessNudgesEnabled to true in v0.2.0', () => {
+  it('defaults showWhenIdle, wellnessNudgesEnabled, and typingSound in v0.2.0', () => {
     const settings = createDefaultSettings();
     expect(settings.showWhenIdle).toBe(true);
     expect(settings.wellnessNudgesEnabled).toBe(true);
+    expect(settings.typingSound).toBe('thock');
     expect(settings.settingsVersion).toBe(2);
   });
 });
