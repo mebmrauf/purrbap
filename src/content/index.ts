@@ -1,4 +1,4 @@
-import type { OverlayActionMessage, OverlayPushMessage, PurrBapSnapshot, RuntimeRequest } from '../shared/types';
+import type { OverlayActionMessage, OverlayPushMessage, PurrBapSnapshot, RuntimeRequest, SessionPhase } from '../shared/types';
 import { extractPageMeta, getActiveYouTubeMiniplayerKey } from './metadata';
 import { PurrBapOverlay } from './overlay';
 import { unlockAudio } from './sound';
@@ -40,10 +40,74 @@ function sendRuntime<T = { ok: boolean }>(message: RuntimeRequest): Promise<T> {
   }
 }
 
+function getDeepActiveElement(eventTarget?: EventTarget | null): Element | null {
+  if (eventTarget instanceof Element) return eventTarget;
+  let el: Element | null = document.activeElement;
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+    el = el.shadowRoot.activeElement;
+  }
+  return el;
+}
+
+const SENSITIVE_ATTR_RE = /\b(pin|otp|cvv|cvc|passcode|2fa|totp|mfa|secret|security[-_\s]?code)\b/i;
+
+function isSensitiveField(el: Element | null): boolean {
+  if (!el) return false;
+  const htmlEl = el as HTMLElement;
+  if (htmlEl.isContentEditable) {
+    const editableHost = htmlEl.closest('[contenteditable="true"], [contenteditable=""]') as HTMLElement | null;
+    const hints = [
+      htmlEl.getAttribute('name') || '',
+      htmlEl.id || '',
+      htmlEl.getAttribute('aria-label') || '',
+      htmlEl.getAttribute('placeholder') || '',
+      editableHost?.getAttribute('aria-label') || '',
+      editableHost?.id || ''
+    ].join(' ');
+    return SENSITIVE_ATTR_RE.test(hints);
+  }
+  const tag = el.tagName.toLowerCase();
+  if (tag !== 'input' && tag !== 'textarea') return false;
+  const input = el as HTMLInputElement;
+  const type = (input.type || '').toLowerCase();
+  const mode = (input.inputMode || '').toLowerCase();
+  const acTokens = (input.autocomplete || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const hints = `${input.name || ''} ${input.id || ''} ${input.getAttribute('aria-label') || ''} ${input.placeholder || ''}`;
+
+  if (type === 'password' || type === 'tel' || type === 'number') return true;
+  if (mode === 'numeric' || mode === 'decimal') return true;
+  if (acTokens.some((tok) => tok.includes('password') || tok.startsWith('cc-') || tok === 'one-time-code')) {
+    return true;
+  }
+  return SENSITIVE_ATTR_RE.test(hints);
+}
+
+function safeKeyLabel(e: KeyboardEvent): string {
+  if (e.key === ' ') return 'space';
+  if (e.key === 'Enter') return 'return';
+  if (e.key === 'Backspace') return 'back';
+  if (e.key === 'Tab') return 'tab';
+  if (e.key === 'Shift') return 'shift';
+  return 'tap';
+}
+
+function urlWithoutHash(href: string): string {
+  const hashIdx = href.indexOf('#');
+  return hashIdx === -1 ? href : href.slice(0, hashIdx);
+}
+
 // Guard against duplicate injection
 const win = window as unknown as { __purrbapLoaded?: boolean };
 if (!win.__purrbapLoaded) {
   win.__purrbapLoaded = true;
+
+  let currentPhase: SessionPhase = 'idle';
+  let currentSoundEnabled = false;
+  let lastUrl = '';
+  let lastActiveStudying = false;
+  let reportDebounce: number | null = null;
+  let retryReportTimer: number | null = null;
+  let audioUnlocked = false;
 
   const overlay = new PurrBapOverlay({
     onCloseTab: (hostname, reason, url, title) => {
@@ -81,17 +145,18 @@ if (!win.__purrbapLoaded) {
     onPlayYarn: () => void sendRuntime({ type: 'PLAY_YARN' }),
     onFeedCat: () => void sendRuntime({ type: 'FEED_CAT' }),
     onBoopCat: () => void sendRuntime({ type: 'BOOP_CAT' }),
-    onQuickFocus: () => void sendRuntime({ type: 'START_SESSION', goal: '', durationMinutes: 25, breakMinutes: 5 }),
+    onBreathComplete: () => void sendRuntime({ type: 'LOG_BREATH' }),
     onSavePosition: (position) => void sendRuntime({ type: 'SAVE_CAT_POSITION', position }),
     onSetMinimized: (minimized) => void sendRuntime({ type: 'SET_CAT_MINIMIZED', minimized })
   });
 
-  let lastUrl = '';
-  let lastActiveStudying = false;
-  let reportDebounce: number | null = null;
-
   function reportCurrentPage(): void {
-    if (document.hidden) return;
+    // Only inspect & send page metadata during an active focus session (matches PRIVACY.md)
+    if (document.hidden || currentPhase !== 'studying') return;
+    if (retryReportTimer !== null) {
+      clearTimeout(retryReportTimer);
+      retryReportTimer = null;
+    }
     const meta = extractPageMeta();
     // Skip transient YouTube watch state before title finishes updating
     if (
@@ -100,8 +165,11 @@ if (!win.__purrbapLoaded) {
       meta.title.toLowerCase() === 'youtube' &&
       !meta.heading
     ) {
-      window.setTimeout(() => {
-        if (!document.hidden) sendRuntime({ type: 'PAGE_META', meta: extractPageMeta() });
+      retryReportTimer = window.setTimeout(() => {
+        retryReportTimer = null;
+        if (!document.hidden && currentPhase === 'studying') {
+          sendRuntime({ type: 'PAGE_META', meta: extractPageMeta() });
+        }
       }, 650);
       return;
     }
@@ -109,23 +177,28 @@ if (!win.__purrbapLoaded) {
   }
 
   function scheduleReport(delayMs = 450, force = false): void {
+    if (currentPhase !== 'studying' && !force) return;
     if (reportDebounce !== null) clearTimeout(reportDebounce);
     reportDebounce = window.setTimeout(() => {
-      if (force || window.location.href !== lastUrl || !lastUrl) {
-        lastUrl = window.location.href;
+      reportDebounce = null;
+      const base = urlWithoutHash(window.location.href);
+      if (force || base !== lastUrl || !lastUrl) {
+        lastUrl = base;
         reportCurrentPage();
       }
     }, delayMs);
   }
 
   // Receive state pushes and companion actions from the background service worker
-  chrome.runtime.onMessage.addListener((msg: OverlayPushMessage | OverlayActionMessage) => {
-    if (!msg) return;
+  chrome.runtime.onMessage.addListener((msg: OverlayPushMessage | OverlayActionMessage, sender) => {
+    if (sender.id !== chrome.runtime.id || !msg) return;
     if (msg.type === 'OVERLAY_ACTION') {
-      overlay.triggerExternalAction(msg.action, msg.text);
+      overlay.triggerExternalAction(msg.action, msg.text, msg.giftKind);
       return;
     }
     if (msg.type === 'OVERLAY_UPDATE') {
+      currentPhase = msg.phase;
+      currentSoundEnabled = msg.soundEnabled;
       overlay.applyUpdate(msg);
       const nowActiveStudying = msg.phase === 'studying' && msg.pausedRemainingMs === null;
       const isIdleTransition =
@@ -144,54 +217,46 @@ if (!win.__purrbapLoaded) {
   // Pause animations & listeners when tab is not visible (saves CPU & battery)
   document.addEventListener('visibilitychange', () => {
     overlay.setPausedForHidden(document.hidden);
-    if (!document.hidden && window.location.href !== lastUrl) {
+    if (!document.hidden && currentPhase === 'studying' && urlWithoutHash(window.location.href) !== lastUrl) {
       scheduleReport(300);
     }
   });
 
-  // Live cursor-tracking eyes, head tilt & mini mouse (both mousemove & pointermove for reliability)
-  const onMove = (e: MouseEvent) => {
-    if (document.hidden) return;
-    overlay.trackPointer(e.clientX, e.clientY);
+  // Single passive pointermove listener (no duplicate mousemove thrash)
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      if (document.hidden) return;
+      overlay.trackPointer(e.clientX, e.clientY);
+    },
+    { passive: true, capture: true }
+  );
+
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!document.hidden) overlay.handleScroll();
+    },
+    { passive: true }
+  );
+
+  const maybeUnlockAudio = () => {
+    if (audioUnlocked || !currentSoundEnabled) return;
+    audioUnlocked = true;
+    unlockAudio(true);
   };
-  window.addEventListener('mousemove', onMove, { passive: true, capture: true });
-  document.addEventListener('pointermove', onMove, { passive: true, capture: true });
+  window.addEventListener('pointerdown', maybeUnlockAudio, { passive: true, capture: true });
 
   // Privacy-safe typing pulse: NEVER stores, logs, or sends typed characters
   let lastPulseAt = 0;
-  function isSensitiveField(el: Element | null): boolean {
-    if (!el) return false;
-    const tag = el.tagName.toLowerCase();
-    if (tag !== 'input' && tag !== 'textarea') return false;
-    const input = el as HTMLInputElement;
-    const type = (input.type || '').toLowerCase();
-    const ac = (input.autocomplete || '').toLowerCase();
-    return (
-      type === 'password' ||
-      ac.includes('password') ||
-      ac.includes('cc-') ||
-      ac === 'one-time-code'
-    );
-  }
-
-  function safeKeyLabel(e: KeyboardEvent): string {
-    if (isSensitiveField(document.activeElement)) return 'key';
-    if (e.key === ' ') return 'space';
-    if (e.key === 'Enter') return 'return';
-    if (e.key === 'Backspace') return 'back';
-    if (e.key === 'Tab') return 'tab';
-    if (e.key === 'Shift') return 'shift';
-    return 'tap';
-  }
-
-  // Proactively unlock Web Audio on first user interaction on any site
-  window.addEventListener('pointerdown', unlockAudio, { passive: true, capture: true, once: true });
-  window.addEventListener('keydown', unlockAudio, { passive: true, capture: true, once: true });
-
   window.addEventListener(
     'keydown',
     (e) => {
-      if (document.hidden) return;
+      if (document.hidden || !overlay.isVisible()) return;
+      const pathTarget = typeof e.composedPath === 'function' ? e.composedPath()[0] : e.target;
+      // Suppress both animation and sound completely inside password/PIN/OTP/numeric fields
+      if (isSensitiveField(getDeepActiveElement(pathTarget))) return;
+      maybeUnlockAudio();
       const now = Date.now();
       if (now - lastPulseAt < 70) return;
       lastPulseAt = now;
@@ -201,24 +266,30 @@ if (!win.__purrbapLoaded) {
   );
 
   // Lightweight SPA navigation watcher (YouTube, Instagram, Reddit, X)
+  const onHistoryChange = () => {
+    if (currentPhase !== 'studying') return;
+    const base = urlWithoutHash(window.location.href);
+    if (base === lastUrl) return;
+    scheduleReport();
+  };
   const originalPushState = history.pushState;
   history.pushState = function (...args) {
     originalPushState.apply(this, args);
-    scheduleReport();
+    onHistoryChange();
   };
   const originalReplaceState = history.replaceState;
   history.replaceState = function (...args) {
     originalReplaceState.apply(this, args);
-    scheduleReport();
+    onHistoryChange();
   };
-  window.addEventListener('popstate', () => scheduleReport(), { passive: true });
+  window.addEventListener('popstate', onHistoryChange, { passive: true });
   window.addEventListener('yt-navigate-finish', () => scheduleReport(850), { passive: true });
 
-  // Lightweight YouTube miniplayer watcher (only runs on YouTube when visible)
+  // Lightweight YouTube miniplayer watcher (only checks during active focus sessions)
   if (window.location.hostname.includes('youtube.com')) {
     let lastMiniKey = '';
     window.setInterval(() => {
-      if (document.hidden) return;
+      if (document.hidden || currentPhase !== 'studying') return;
       const key = getActiveYouTubeMiniplayerKey();
       if (key && key !== lastMiniKey) {
         lastMiniKey = key;
@@ -230,9 +301,11 @@ if (!win.__purrbapLoaded) {
     }, 2000);
   }
 
-  // Hydrate immediately on load so the cat appears right away on study tabs
+  // Hydrate immediately on load so the cat appears right away
   void sendRuntime<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' }).then((snap) => {
     if (!snap || !snap.session || !snap.settings) return;
+    currentPhase = snap.session.phase;
+    currentSoundEnabled = snap.settings.soundEnabled;
     lastActiveStudying =
       snap.session.phase === 'studying' && snap.session.pausedRemainingMs === null;
     overlay.applyUpdate({
@@ -245,6 +318,8 @@ if (!win.__purrbapLoaded) {
       catName: snap.settings.catName,
       companionLang: snap.settings.companionLang,
       showWhenIdle: snap.settings.showWhenIdle,
+      partnerCatEnabled: snap.settings.partnerCatEnabled,
+      roamingEnabled: snap.settings.roamingEnabled,
       focusLensEnabled: snap.settings.focusLensEnabled,
       goal: snap.session.goal,
       endsAt: snap.session.endsAt,
@@ -252,10 +327,12 @@ if (!win.__purrbapLoaded) {
       minimized: snap.settings.catMinimized,
       position: snap.settings.catPosition,
       soundEnabled: snap.settings.soundEnabled,
-      typingSound: snap.settings.typingSound
+      typingSound: snap.settings.typingSound,
+      soundscape: snap.settings.soundscape,
+      activeToy: snap.habit.activeToy
     });
+    if (lastActiveStudying) {
+      scheduleReport(200, true);
+    }
   });
-
-  // Initial check on visible load
-  scheduleReport();
 }

@@ -26,8 +26,12 @@ let ambientSource: AudioBufferSourceNode | null = null;
 let ambientLfo: OscillatorNode | null = null;
 let ambientDetailTimer: number | null = null;
 let ambientActive: SoundscapeType = 'off';
+let cachedNoiseType: 'brown' | 'pink' | null = null;
+let cachedNoiseBuffer: AudioBuffer | null = null;
+let lastProgressSentAt = 0;
+let lastProgressSentPct = -1;
 
-function stopAmbient(): void {
+function stopAmbient(suspendCtx = false): void {
   if (ambientDetailTimer !== null) {
     clearTimeout(ambientDetailTimer);
     ambientDetailTimer = null;
@@ -47,6 +51,9 @@ function stopAmbient(): void {
   ambientSource = null;
   ambientLfo = null;
   ambientActive = 'off';
+  if (suspendCtx && ambientCtx && ambientCtx.state === 'running') {
+    ambientCtx.suspend().catch(() => {});
+  }
 }
 
 function scheduleFireplaceCrackle(): void {
@@ -103,9 +110,9 @@ function scheduleNightCrickets(): void {
 }
 
 function setAmbientSoundscape(type: SoundscapeType, volume: number): void {
-  const safeVol = Math.max(0, Math.min(1, volume));
+  const safeVol = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0));
   if (type === 'off' || safeVol <= 0.005) {
-    stopAmbient();
+    stopAmbient(true);
     return;
   }
 
@@ -123,44 +130,49 @@ function setAmbientSoundscape(type: SoundscapeType, volume: number): void {
     return;
   }
 
-  stopAmbient();
+  stopAmbient(false);
   if (!ambientGain) return;
 
-  // Seamless 6-second organic noise buffer (zero harsh sine buzz)
+  // Cache 6-second organic noise buffer to avoid reallocating on every switch
   const sampleRate = ambientCtx.sampleRate;
-  const length = sampleRate * 6;
-  const buffer = ambientCtx.createBuffer(1, length, sampleRate);
-  const data = buffer.getChannelData(0);
+  const neededKind: 'brown' | 'pink' = type === 'brown' || type === 'fireplace' ? 'brown' : 'pink';
+  let buffer = cachedNoiseBuffer;
+  if (!buffer || cachedNoiseType !== neededKind || buffer.sampleRate !== sampleRate) {
+    const length = sampleRate * 6;
+    buffer = ambientCtx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
 
-  if (type === 'brown' || type === 'fireplace') {
-    let lastOut = 0;
-    for (let i = 0; i < length; i++) {
-      const white = Math.random() * 2 - 1;
-      data[i] = (lastOut + 0.02 * white) / 1.02;
-      lastOut = data[i];
-      data[i] *= type === 'fireplace' ? 2.1 : 2.6;
+    if (neededKind === 'brown') {
+      let lastOut = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        data[i] = (lastOut + 0.02 * white) / 1.02;
+        lastOut = data[i];
+        data[i] *= 2.3;
+      }
+    } else {
+      let b0 = 0;
+      let b1 = 0;
+      let b2 = 0;
+      let b3 = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        data[i] = (b0 + b1 + b2 + b3 + white * 0.04) * 0.18;
+      }
     }
-  } else {
-    // Warm pink noise base for Rain, Breeze, and soft Night air
-    let b0 = 0;
-    let b1 = 0;
-    let b2 = 0;
-    let b3 = 0;
-    for (let i = 0; i < length; i++) {
-      const white = Math.random() * 2 - 1;
-      b0 = 0.99886 * b0 + white * 0.0555179;
-      b1 = 0.99332 * b1 + white * 0.0750759;
-      b2 = 0.96900 * b2 + white * 0.1538520;
-      b3 = 0.86650 * b3 + white * 0.3104856;
-      data[i] = (b0 + b1 + b2 + b3 + white * 0.04) * 0.18;
-    }
-  }
 
-  // Crossfade last 0.15s into start so the loop seam is inaudible
-  const fadeSamples = Math.floor(sampleRate * 0.15);
-  for (let i = 0; i < fadeSamples; i++) {
-    const t = i / fadeSamples;
-    data[length - fadeSamples + i] = data[length - fadeSamples + i] * (1 - t) + data[i] * t;
+    // Crossfade last 0.15s into start so the loop seam is inaudible
+    const fadeSamples = Math.floor(sampleRate * 0.15);
+    for (let i = 0; i < fadeSamples; i++) {
+      const t = i / fadeSamples;
+      data[length - fadeSamples + i] = data[length - fadeSamples + i] * (1 - t) + data[i] * t;
+    }
+    cachedNoiseBuffer = buffer;
+    cachedNoiseType = neededKind;
   }
 
   const src = ambientCtx.createBufferSource();
@@ -236,6 +248,14 @@ function toNumberArray(vec: EmbeddingArray): number[] {
 }
 
 function reportStatus(status: 'downloading' | 'ready' | 'unloaded' | 'error', progress?: number, error?: string): void {
+  if (status === 'downloading' && typeof progress === 'number') {
+    const now = Date.now();
+    if (now - lastProgressSentAt < 250 && Math.abs(progress - lastProgressSentPct) < 5 && progress < 98) {
+      return;
+    }
+    lastProgressSentAt = now;
+    lastProgressSentPct = progress;
+  }
   chrome.runtime
     .sendMessage({
       type: 'OFFSCREEN_EMBED_STATUS',
@@ -258,6 +278,7 @@ async function ensureExtractor(): Promise<FeatureExtractor> {
     env.useBrowserCache = true;
     if (env.backends?.onnx?.wasm) {
       env.backends.onnx.wasm.numThreads = 1;
+      env.backends.onnx.wasm.wasmPaths = chrome.runtime.getURL('assets/wasm/');
     }
 
     const loaded = (await pipeline('feature-extraction', SEMANTIC_MODEL_ID, {
@@ -295,7 +316,7 @@ async function scoreText(goal: string, summary: string) {
   const start = performance.now();
   const model = await ensureExtractor();
 
-  const cleanGoal = goal.trim();
+  const cleanGoal = goal.trim().slice(0, 200);
   if (cleanGoal !== cachedGoalText || !cachedGoalVec) {
     const goalOut = await model(cleanGoal || 'studying coursework', { pooling: 'mean', normalize: true });
     cachedGoalVec = toNumberArray(goalOut.data);
@@ -321,12 +342,15 @@ async function scoreText(goal: string, summary: string) {
 }
 
 function unloadModelOnly(): void {
+  const hadModel = extractor !== null;
   extractor = null;
   cachedGoalVec = null;
   cachedGoalText = '';
   studyAnchorVec = null;
   distractionAnchorVec = null;
-  reportStatus('unloaded');
+  if (hadModel) {
+    reportStatus('unloaded');
+  }
 }
 
 async function deleteCachedWeights(): Promise<void> {
@@ -341,7 +365,9 @@ async function deleteCachedWeights(): Promise<void> {
   }
 }
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  // Reject messages from other extensions or untrusted content scripts
+  if (sender.id !== chrome.runtime.id || sender.tab !== undefined) return false;
   if (!msg || msg.target !== 'offscreen') return false;
 
   if (msg.type === 'INIT_MODEL') {

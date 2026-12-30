@@ -1,7 +1,8 @@
 import { earlyExitPhraseMatches, getEarlyExitPolicy } from '../background/state-machine';
 import { CAT_BREEDS, CAT_PERSONAS, buildCatSvg } from '../shared/cat-profiles';
-import { getBondInfo, getCareMoodLabel, getDayGreeting, pickCompanionLine } from '../shared/companion';
+import { getBondInfo, getCareMoodLabel, getDayGreeting, getFeelingLine, pickCompanionLine } from '../shared/companion';
 import { ACCESSORY_COSTS } from '../shared/constants';
+import { escapeHtml, formatClock } from '../shared/format';
 import type {
   CatAccessory,
   CatBreed,
@@ -9,25 +10,13 @@ import type {
   CompanionLang,
   PurrBapSnapshot,
   RuntimeRequest,
-  SoundscapeType,
-  StrictnessLevel
+  StrictnessLevel,
+  ToyType,
+  UserFeeling
 } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
-}
-
-function formatClock(ms: number): string {
-  const sec = Math.max(0, Math.ceil(ms / 1000));
-  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 const STRICTNESS_HINTS: Record<StrictnessLevel, string> = {
@@ -38,6 +27,14 @@ const STRICTNESS_HINTS: Record<StrictnessLevel, string> = {
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 43;
 const ACCESSORY_LIST: CatAccessory[] = ['none', 'scarf', 'headphones', 'beret', 'sunglasses', 'gradcap'];
+const SHORT_ACC_LABELS: Record<CatAccessory, string> = {
+  none: 'None',
+  scarf: 'Scarf',
+  headphones: 'Headphones',
+  beret: 'Beret',
+  sunglasses: 'Shades',
+  gradcap: 'Grad Cap'
+};
 
 const headerStatus = document.getElementById('header-status')!;
 const treatCount = document.getElementById('treat-count')!;
@@ -61,16 +58,20 @@ const homeBondXp = document.getElementById('home-bond-xp')!;
 const homeBondFill = document.getElementById('home-bond-fill')!;
 const homePetBtn = document.getElementById('home-pet-btn')!;
 const homeFeedBtn = document.getElementById('home-feed-btn')!;
-const homeYarnBtn = document.getElementById('home-yarn-btn')!;
-const homeCheerBtn = document.getElementById('home-cheer-btn')!;
+const homeToyBtn = document.getElementById('home-toy-btn')!;
+const homeToyLabel = document.getElementById('home-toy-label')!;
+const homeBreatheBtn = document.getElementById('home-breathe-btn')!;
+const feelingBtns = Array.from(document.querySelectorAll('.feeling-chip')) as HTMLButtonElement[];
+const winCount = document.getElementById('win-count')!;
+const winDrawBtn = document.getElementById('win-draw-btn')!;
+const winToggleBtn = document.getElementById('win-toggle-btn')!;
+const winForm = document.getElementById('win-form') as HTMLFormElement;
+const winInput = document.getElementById('win-input') as HTMLInputElement;
 const homeFeedback = document.getElementById('home-feedback')!;
 const homeFocusTitle = document.getElementById('home-focus-title')!;
 const homeFocusSub = document.getElementById('home-focus-sub')!;
 const homeQuickFocusBtn = document.getElementById('home-quick-focus-btn')!;
 const homeOpenFocusBtn = document.getElementById('home-open-focus-btn')!;
-const homeStatStreak = document.getElementById('home-stat-streak')!;
-const homeStatBond = document.getElementById('home-stat-bond')!;
-const homeStatFocus = document.getElementById('home-stat-focus')!;
 
 const idleView = document.getElementById('idle-view')!;
 const activeView = document.getElementById('active-view')!;
@@ -99,9 +100,6 @@ const phaseBadge = document.getElementById('phase-badge')!;
 const sessionClock = document.getElementById('session-clock')!;
 const activeGoal = document.getElementById('active-goal')!;
 
-const soundSelect = document.getElementById('soundscape-select') as HTMLSelectElement;
-const soundVol = document.getElementById('sound-vol') as HTMLInputElement;
-const openSoundSettingsBtn = document.getElementById('open-sound-settings')!;
 const queueCard = document.getElementById('queue-card')!;
 const queueCount = document.getElementById('queue-count')!;
 const queueList = document.getElementById('queue-list')!;
@@ -118,6 +116,8 @@ const catVibe = document.getElementById('popup-cat-vibe')!;
 const breedBtns = Array.from(document.querySelectorAll('#popup-breed-row button')) as HTMLButtonElement[];
 const personaBtns = Array.from(document.querySelectorAll('#popup-persona-row button')) as HTMLButtonElement[];
 const langBtns = Array.from(document.querySelectorAll('#popup-lang-row button')) as HTMLButtonElement[];
+const toyBtns = Array.from(document.querySelectorAll('#popup-toy-row button')) as HTMLButtonElement[];
+const popupPartnerToggle = document.getElementById('popup-partner-toggle') as HTMLInputElement;
 const popupCatName = document.getElementById('popup-cat-name') as HTMLInputElement;
 const popupBondLabel = document.getElementById('popup-bond-label')!;
 const accRow = document.getElementById('popup-acc-row')!;
@@ -132,7 +132,7 @@ let selectedStrictness: StrictnessLevel = 'balanced';
 let selectedBreed: CatBreed = 'calico';
 let selectedPersona: CatPersona = 'female';
 let selectedAccessory: CatAccessory = 'none';
-let selectedSound: SoundscapeType = 'off';
+let selectedToy: ToyType = 'yarn';
 let tickTimer: number | null = null;
 let exitCooldownTimer: number | null = null;
 let exitRemainingSec = 0;
@@ -167,7 +167,9 @@ function syncExitButtonState(): void {
 
 function switchTab(tab: 'home' | 'focus' | 'companion'): void {
   for (const btn of navTabs) {
-    btn.classList.toggle('active', btn.dataset.tab === tab);
+    const active = btn.dataset.tab === tab;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
   }
   panelHome.classList.toggle('hidden', tab !== 'home');
   panelFocus.classList.toggle('hidden', tab !== 'focus');
@@ -204,9 +206,21 @@ function renderCatViews(): void {
   homeBondTitle.textContent = `Lv ${bond.level} ${bond.title}`;
   homeBondXp.textContent = bond.xp >= bond.nextXp && bond.level === 4 ? 'Max bond' : `${bond.xp} / ${bond.nextXp} XP`;
   homeBondFill.style.width = `${Math.max(8, Math.round(bond.progress * 100))}%`;
-  homeStatStreak.textContent = `${streak}d`;
-  homeStatBond.textContent = `Lv ${bond.level}`;
-  homeStatFocus.textContent = `${snapshot?.stats.focusMinutes ?? 0}m`;
+  const winTotal = snapshot?.habit.smallWins.length ?? 0;
+  winCount.textContent = String(winTotal);
+  (winDrawBtn as HTMLButtonElement).disabled = winTotal === 0;
+  selectedToy = snapshot?.habit.activeToy ?? 'yarn';
+  homeToyLabel.textContent = selectedToy === 'butterfly' ? 'Chase' : selectedToy === 'feather' ? 'Feather' : 'Yarn';
+  for (const btn of toyBtns) {
+    const active = btn.dataset.toy === selectedToy;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
+  for (const btn of feelingBtns) {
+    const active = btn.dataset.feeling === snapshot?.habit.lastFeeling;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
   homeCatPreview.innerHTML = buildCatSvg(selectedBreed, selectedPersona, {
     width: 80,
     height: 72,
@@ -217,7 +231,11 @@ function renderCatViews(): void {
     popupCatName.value = snapshot?.settings.catName ?? '';
   }
   const activeLang = snapshot?.settings.companionLang ?? 'en';
-  for (const btn of langBtns) btn.classList.toggle('active', btn.dataset.lang === activeLang);
+  for (const btn of langBtns) {
+    const active = btn.dataset.lang === activeLang;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
 
   miniCatPreview.innerHTML = buildCatSvg(selectedBreed, selectedPersona, {
     width: 48,
@@ -228,12 +246,20 @@ function renderCatViews(): void {
   miniCatName.textContent = title;
   miniCatSub.textContent = breed.vibe;
 
-  for (const btn of breedBtns) btn.classList.toggle('active', btn.dataset.breed === selectedBreed);
-  for (const btn of personaBtns) btn.classList.toggle('active', btn.dataset.persona === selectedPersona);
+  for (const btn of breedBtns) {
+    const active = btn.dataset.breed === selectedBreed;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
+  for (const btn of personaBtns) {
+    const active = btn.dataset.persona === selectedPersona;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
 
   catPreview.innerHTML = buildCatSvg(selectedBreed, selectedPersona, {
-    width: 92,
-    height: 84,
+    width: 68,
+    height: 62,
     interactive: false,
     accessory: selectedAccessory
   });
@@ -245,8 +271,9 @@ function renderCatViews(): void {
     const isUnlocked = unlocked.includes(id);
     const active = selectedAccessory === id ? ' active' : '';
     const locked = isUnlocked ? '' : ' locked';
-    const shortName = ACCESSORY_COSTS[id].label.replace('Study ', '').replace('Cozy ', '').replace('Scholar ', '').replace('Cool ', '');
-    return `<button type="button" class="${active}${locked}" data-acc="${id}" title="${escapeHtml(isUnlocked ? ACCESSORY_COSTS[id].label : `${ACCESSORY_COSTS[id].cost} treats`)}">${escapeHtml(shortName)}</button>`;
+    const shortName = SHORT_ACC_LABELS[id];
+    const ariaPressed = String(selectedAccessory === id);
+    return `<button type="button" class="${active}${locked}" aria-pressed="${ariaPressed}" data-acc="${id}" title="${escapeHtml(isUnlocked ? ACCESSORY_COSTS[id].label : `${ACCESSORY_COSTS[id].cost} treats (unlock in Settings)`)}">${escapeHtml(shortName)}</button>`;
   }).join('');
 
   accRow.querySelectorAll('button').forEach((btn) => {
@@ -263,12 +290,12 @@ function renderCatViews(): void {
 }
 
 function renderStrictness(): void {
-  for (const btn of strictnessBtns) btn.classList.toggle('active', btn.dataset.level === selectedStrictness);
+  for (const btn of strictnessBtns) {
+    const active = btn.dataset.level === selectedStrictness;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
   strictnessHint.textContent = STRICTNESS_HINTS[selectedStrictness];
-}
-
-function renderSoundscape(): void {
-  soundSelect.value = selectedSound;
 }
 
 function renderQueue(): void {
@@ -336,7 +363,6 @@ function render(): void {
   selectedBreed = settings.catBreed;
   selectedPersona = settings.catPersona;
   selectedAccessory = settings.catAccessory;
-  selectedSound = settings.soundscape;
 
   treatCount.textContent = String(habit.treats);
   statBaps.textContent = String(stats.tabsBapped);
@@ -345,21 +371,20 @@ function render(): void {
 
   soundToggle.checked = settings.soundEnabled;
   lensToggle.checked = settings.focusLensEnabled;
-  soundVol.value = String(settings.soundscapeVolume);
+  popupPartnerToggle.checked = settings.partnerCatEnabled;
 
   renderStrictness();
   renderCatViews();
-  renderSoundscape();
   renderQueue();
 
   if (snapshot.geminiNanoAvailable && settings.geminiNanoEnabled) {
-    aiPillText.textContent = 'Gemini Nano ready';
+    aiPillText.textContent = 'Built-in AI ready';
     aiPill.classList.add('ready');
   } else if (settings.semanticAi.downloaded && settings.semanticAi.enabled) {
     aiPillText.textContent = settings.semanticAi.status === 'ready' ? 'Local AI ready' : 'Local AI standby';
     aiPill.classList.add('ready');
   } else {
-    aiPillText.textContent = 'Local rules';
+    aiPillText.textContent = 'Local heuristics';
     aiPill.classList.remove('ready');
   }
 
@@ -367,7 +392,8 @@ function render(): void {
     resetExitGuard();
     headerStatus.textContent = settings.showWhenIdle ? 'Hanging out' : 'Companion paused';
     homeFocusTitle.textContent = 'Need Focus Mode?';
-    homeFocusSub.textContent = 'Optional timer and distraction swatting.';
+    homeFocusSub.textContent = 'Optional timer and distraction guard.';
+    homeQuickFocusBtn.textContent = `Start ${settings.defaultDurationMinutes}m`;
     homeQuickFocusBtn.classList.remove('hidden');
     homeOpenFocusBtn.textContent = 'Focus';
     idleView.classList.remove('hidden');
@@ -418,13 +444,27 @@ function render(): void {
 }
 
 async function refresh(): Promise<void> {
-  snapshot = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
-  render();
+  try {
+    snapshot = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
+    render();
+  } catch {
+    headerStatus.textContent = 'Disconnected';
+    showHomeFeedback('Could not load companion state. Reopen the popup.');
+  }
 }
 
-for (const btn of navTabs) {
+navTabs.forEach((btn, idx) => {
   btn.addEventListener('click', () => switchTab((btn.dataset.tab as 'home' | 'focus' | 'companion') || 'home'));
-}
+  btn.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + navTabs.length) % navTabs.length;
+      const target = navTabs[nextIdx];
+      target.focus();
+      switchTab((target.dataset.tab as 'home' | 'focus' | 'companion') || 'home');
+    }
+  });
+});
 
 homePetBtn.addEventListener('click', async () => {
   const res = await send<{ ok: boolean; earnedTreat?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'pet' });
@@ -440,24 +480,72 @@ homeFeedBtn.addEventListener('click', async () => {
   await refresh();
 });
 
-homeYarnBtn.addEventListener('click', async () => {
-  const res = await send<{ ok: boolean; earnedTreat?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'yarn' });
+homeToyBtn.addEventListener('click', async () => {
+  const res = await send<{ ok: boolean; earnedTreat?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: selectedToy });
   const line = pickCompanionLine('hangout', snapshot?.settings.companionLang ?? 'en', snapshot?.settings.catName ?? '');
   showHomeFeedback(res?.earnedTreat ? `${line} (+1 treat)` : line);
   await refresh();
 });
 
-homeCheerBtn.addEventListener('click', async () => {
-  await send({ type: 'TRIGGER_OVERLAY_ACTION', action: 'cheer' });
-  showHomeFeedback(pickCompanionLine('cheers', snapshot?.settings.companionLang ?? 'en', snapshot?.settings.catName ?? ''));
+homeBreatheBtn.addEventListener('click', async () => {
+  await send({ type: 'TRIGGER_OVERLAY_ACTION', action: 'breathe' });
+  showHomeFeedback('Breathing together on your active tab.');
+});
+
+for (const btn of feelingBtns) {
+  btn.addEventListener('click', async () => {
+    const feeling = btn.dataset.feeling as UserFeeling;
+    await send({ type: 'SET_FEELING', feeling });
+    showHomeFeedback(getFeelingLine(feeling, snapshot?.settings.companionLang ?? 'en'));
+    await refresh();
+  });
+}
+
+winToggleBtn.addEventListener('click', () => {
+  winForm.classList.toggle('hidden');
+  if (!winForm.classList.contains('hidden')) winInput.focus();
+});
+
+winForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = winInput.value.trim();
+  if (!text) return;
+  await send({ type: 'ADD_SMALL_WIN', text });
+  winInput.value = '';
+  winForm.classList.add('hidden');
+  showHomeFeedback('Saved to your win jar (+2 bond XP).');
+  await refresh();
+});
+
+winDrawBtn.addEventListener('click', async () => {
+  const res = await send<{ ok: boolean; win?: string | null }>({ type: 'DRAW_SMALL_WIN' });
+  if (!res?.win) {
+    showHomeFeedback('Add a small win first whenever something goes well.');
+    return;
+  }
+  showHomeFeedback(`Past win: "${res.win}"`);
+});
+
+for (const btn of toyBtns) {
+  btn.addEventListener('click', async () => {
+    const toy = (btn.dataset.toy as ToyType) || 'yarn';
+    selectedToy = toy;
+    await send({ type: 'SET_TOY', toy });
+    await refresh();
+  });
+}
+
+popupPartnerToggle.addEventListener('change', async () => {
+  await send({ type: 'UPDATE_SETTINGS', patch: { partnerCatEnabled: popupPartnerToggle.checked } });
+  await refresh();
 });
 
 homeQuickFocusBtn.addEventListener('click', async () => {
   await send({
     type: 'START_SESSION',
     goal: '',
-    durationMinutes: 25,
-    breakMinutes: 5
+    durationMinutes: snapshot?.settings.defaultDurationMinutes ?? 25,
+    breakMinutes: snapshot?.settings.defaultBreakMinutes ?? 5
   });
   await refresh();
   switchTab('focus');
@@ -529,26 +617,7 @@ popupCatName.addEventListener('change', async () => {
   await send({ type: 'UPDATE_SETTINGS', patch: { catName: clean } });
 });
 
-openSoundSettingsBtn.addEventListener('click', () => chrome.runtime.openOptionsPage());
 
-soundSelect.addEventListener('change', async () => {
-  selectedSound = (soundSelect.value as SoundscapeType) || 'off';
-  renderSoundscape();
-  await send({
-    type: 'SET_SOUNDSCAPE',
-    soundscape: selectedSound,
-    volume: Number(soundVol.value)
-  });
-});
-
-soundVol.addEventListener('input', () => {
-  if (selectedSound === 'off') return;
-  void send({
-    type: 'SET_SOUNDSCAPE',
-    soundscape: selectedSound,
-    volume: Number(soundVol.value)
-  });
-});
 
 startBtn.addEventListener('click', async () => {
   const goal = goalInput.value.trim();

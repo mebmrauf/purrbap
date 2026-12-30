@@ -17,7 +17,7 @@
           </div>
         </div>
         <div class="header-actions">
-          <span class="saved-pill err hidden" id="saved-pill">Save failed</span>
+          <span class="saved-pill hidden" id="saved-pill" role="status" aria-live="polite"></span>
           <button id="save-btn" class="btn-primary">Save settings</button>
         </div>
       </header>
@@ -48,7 +48,7 @@
               <span class="treat-badge" id="options-treats">0 treats</span>
             </div>
             <div class="wardrobe-grid" id="wardrobe-picker"></div>
-            <p class="muted" id="wardrobe-msg" style="margin-top:6px;">Earn 10 treats per finished focus session and 1 treat per resisted distraction.</p>
+            <p class="muted" id="wardrobe-msg" aria-live="polite" style="margin-top:0.375rem;">Earn 10 treats per finished focus session and 1 treat per resisted distraction.</p>
           </section>
 
           <section class="card">
@@ -90,18 +90,6 @@
               <input id="soundscape-vol" type="range" min="0" max="1" step="0.05" value="0.35" class="range-input" />
             </div>
           </section>
-
-          <section class="card compact-card">
-            <div>
-              <h2>Optional Focus New Tab Page</h2>
-              <p class="desc">PurrBap does not override your default New Tab. Open it here or copy its URL for browser startup.</p>
-            </div>
-            <div class="btn-group" style="margin-top:0.625rem;">
-              <button id="open-focus-tab-btn" class="btn-secondary">Open Focus Tab</button>
-              <button id="copy-focus-tab-btn" class="btn-secondary">Copy Tab URL</button>
-              <span id="focus-tab-msg" class="muted"></span>
-            </div>
-          </section>
         </div>
 
         <div class="col-stack">
@@ -122,6 +110,16 @@
               </div>
             </div>
 
+            <div style="margin-top:0.75rem;">
+              <label class="label" for="search-engine-select">Optional Focus Tab search engine</label>
+              <select id="search-engine-select" class="input">
+                <option value="duckduckgo">DuckDuckGo (privacy-first default)</option>
+                <option value="brave">Brave Search</option>
+                <option value="bing">Bing</option>
+                <option value="google">Google</option>
+              </select>
+            </div>
+
             <div class="checks">
               <label class="toggle">
                 <input type="checkbox" id="respect-pinned" />
@@ -136,6 +134,14 @@
                 <span>Gentle wellness reminders (water, stretch, 20-20-20 eye rest) every 25 min</span>
               </label>
               <label class="toggle">
+                <input type="checkbox" id="partner-cat" />
+                <span>Show a cute partner cat keeping your companion company</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="roaming-cat" />
+                <span>Let your cat gently stroll along the corner while hanging out</span>
+              </label>
+              <label class="toggle">
                 <input type="checkbox" id="auto-pause-blur" />
                 <span>Auto-pause timer when leaving the browser for another app window</span>
               </label>
@@ -143,7 +149,9 @@
 
             <div class="btn-group">
               <button id="reset-stats-btn" class="btn-secondary">Reset today's stats</button>
-              <span class="muted" style="font-size:0.75rem;">Toggle changes apply immediately.</span>
+              <button id="open-focus-tab-btn" class="btn-secondary">Open Focus Tab</button>
+              <button id="copy-focus-tab-btn" class="btn-secondary">Copy Tab URL</button>
+              <span id="focus-tab-msg" class="muted" aria-live="polite" style="font-size:0.75rem;"></span>
             </div>
           </section>
 
@@ -163,11 +171,11 @@
 
           <section class="card">
             <h2>On-Device Intelligence</h2>
-            <p class="desc" id="nano-status-text">Checking built-in browser AI (Gemini Nano)...</p>
-            <div class="checks" style="margin:10px 0 12px;">
+            <p class="desc" id="nano-status-text" aria-live="polite">Checking built-in browser AI availability...</p>
+            <div class="checks" style="margin:0.625rem 0 0.75rem;">
               <label class="toggle">
                 <input type="checkbox" id="gemini-nano-toggle" />
-                <span>Use built-in browser AI (Gemini Nano) when supported (0 MB download)</span>
+                <span>Use built-in browser AI when supported (0 MB download)</span>
               </label>
               <label class="toggle">
                 <input type="checkbox" id="focus-lens-toggle" />
@@ -209,13 +217,18 @@
               </div>
               <div class="test-action-row">
                 <button id="test-ai-btn" class="btn-secondary">Run semantic score</button>
-                <span id="test-result" class="muted"></span>
+                <span id="test-result" class="muted" aria-live="polite"></span>
               </div>
             </div>
           </section>
         </div>
 
         <section class="card span-full">
+          <div class="wardrobe-head" style="margin-top:0;margin-bottom:0.5rem;">
+            <h2 style="margin:0;">Weekly Whisker Letter</h2>
+            <button type="button" id="ask-gift-btn" class="btn-secondary">Ask cat for a little gift</button>
+          </div>
+          <p class="desc" id="whisker-letter-text" style="font-size:0.875rem;color:var(--ink);background:#faf4ea;border:1px solid var(--border);border-radius:0.75rem;padding:0.875rem 1rem;margin-bottom:1rem;"></p>
           <h2>Today's Local Stats & Habit Drift Heatmap</h2>
           <div id="top-hosts" class="muted" style="margin-bottom:14px;">No tabs bapped yet today.</div>
           <h3>When You Stray (7 days x 24 hours)</h3>

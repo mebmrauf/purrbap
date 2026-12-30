@@ -8,7 +8,8 @@ import {
   WELLNESS_INTERVAL_MINUTES,
   createDefaultStats
 } from '../shared/constants';
-import { pickCompanionLine } from '../shared/companion';
+import { getGiftLine, pickCompanionLine, pickRandomGift } from '../shared/companion';
+import { clampInt, isSafeHttpUrl, stripUrlForPrivacy } from '../shared/format';
 import { isLikelyDistractionTab, suggestGoalFromTab } from '../shared/goal-suggester';
 import { hostMatches, normalizeHost } from '../shared/hash';
 import {
@@ -19,7 +20,11 @@ import {
   saveHabit,
   saveSession,
   saveSettings,
-  saveStats
+  saveStats,
+  updateHabit,
+  updateSession,
+  updateSettings,
+  updateStats
 } from '../shared/storage';
 import type {
   CatMood,
@@ -28,8 +33,10 @@ import type {
   PageMeta,
   PurrBapSnapshot,
   RuntimeRequest,
+  SearchEngine,
   SessionState,
-  Settings
+  Settings,
+  ToyType
 } from '../shared/types';
 import { evaluateRabbitHoleDrift } from './classifier/drift-detector';
 import { evaluateExcuseLocally } from './classifier/excuse-scorer';
@@ -38,6 +45,7 @@ import { classifyPage, clearSemanticCache } from './classifier/pipeline';
 import { offscreenManager } from './offscreen-manager';
 import {
   addParkedTab,
+  addSmallWin,
   advanceSessionPhase,
   applyDailyCheckIn,
   awardHangoutInteraction,
@@ -46,13 +54,48 @@ import {
   grantExcusePass,
   pauseFocusSession,
   recordBapStats,
+  recordBoop,
+  recordCalmBreath,
+  recordGiftReceived,
   recordHabitDrift,
   recordStrikeAndCheckLock,
   resumeFocusSession,
+  setActiveToy,
+  setUserFeeling,
   startFocusSession,
   stopFocusSession
 } from './state-machine';
 import { executeSafeTabSwat } from './tab-actions';
+
+// Explicit allowlist of messages permitted from content scripts (sender.tab !== undefined)
+const CONTENT_SCRIPT_ALLOWED = new Set<RuntimeRequest['type']>([
+  'GET_SNAPSHOT',
+  'PAGE_META',
+  'USER_REQUEST_EXCUSE',
+  'USER_PARK_TAB',
+  'USER_CLOSE_CURRENT_TAB',
+  'WARNING_TIMEOUT',
+  'SWAT_ANIMATION_DONE',
+  'STARE_DONE',
+  'PET_CAT',
+  'PLAY_YARN',
+  'FEED_CAT',
+  'BOOP_CAT',
+  'LOG_BREATH',
+  'SAVE_CAT_POSITION',
+  'SET_CAT_MINIMIZED'
+]);
+
+const VALID_BREEDS = new Set(['calico', 'persian', 'deshi', 'tuxedo', 'orange']);
+const VALID_PERSONAS = new Set(['female', 'male', 'classic']);
+const VALID_ACCESSORIES = new Set(Object.keys(ACCESSORY_COSTS));
+const VALID_LANGS = new Set(['en', 'banglish', 'bn']);
+const VALID_STRICTNESS = new Set(['chill', 'balanced', 'strict']);
+const VALID_SOUNDSCAPES = new Set(['off', 'rain', 'brown', 'breeze', 'fireplace', 'night']);
+const VALID_TYPING_SOUNDS = new Set(['thock', 'typewriter', 'marimba', 'off']);
+const VALID_SEARCH_ENGINES = new Set<SearchEngine>(['duckduckgo', 'brave', 'bing', 'google']);
+const VALID_TOYS = new Set<ToyType>(['yarn', 'butterfly', 'feather']);
+const VALID_FEELINGS = new Set(['good', 'tired', 'stressed', 'low']);
 
 async function safeSendToTab(tabId: number, message: OverlayPushMessage | OverlayActionMessage): Promise<void> {
   try {
@@ -72,6 +115,15 @@ function scheduleWellnessAlarm(settings: Settings): void {
   }
 }
 
+async function clearExcuseAlarms(): Promise<void> {
+  const alarms = await chrome.alarms.getAll();
+  await Promise.all(
+    alarms
+      .filter((a) => a.name.startsWith(ALARM_EXCUSE_PREFIX))
+      .map((a) => chrome.alarms.clear(a.name))
+  );
+}
+
 function defaultMoodForSession(session: SessionState): CatMood {
   if (session.phase === 'break') return 'break';
   return 'studying';
@@ -80,7 +132,8 @@ function defaultMoodForSession(session: SessionState): CatMood {
 function buildBaseOverlay(
   session: SessionState,
   settings: Settings,
-  mood: CatMood
+  mood: CatMood,
+  activeToy?: ToyType
 ): OverlayPushMessage {
   return {
     type: 'OVERLAY_UPDATE',
@@ -92,6 +145,8 @@ function buildBaseOverlay(
     catName: settings.catName,
     companionLang: settings.companionLang,
     showWhenIdle: settings.showWhenIdle,
+    partnerCatEnabled: settings.partnerCatEnabled,
+    roamingEnabled: settings.roamingEnabled,
     focusLensEnabled: settings.focusLensEnabled,
     goal: session.goal,
     endsAt: session.endsAt,
@@ -99,14 +154,17 @@ function buildBaseOverlay(
     minimized: settings.catMinimized,
     position: settings.catPosition,
     soundEnabled: settings.soundEnabled,
-    typingSound: settings.typingSound
+    typingSound: settings.typingSound,
+    soundscape: settings.soundscape,
+    activeToy
   };
 }
 
-async function broadcastOverlay(session: SessionState, settings: Settings): Promise<void> {
+async function broadcastOverlay(session: SessionState, settings: Settings, activeToy?: ToyType): Promise<void> {
+  const toy = activeToy ?? (await loadHabit()).activeToy;
   const tabs = await chrome.tabs.query({});
   const mood = defaultMoodForSession(session);
-  const payload = buildBaseOverlay(session, settings, mood);
+  const payload = buildBaseOverlay(session, settings, mood, toy);
   await Promise.all(
     tabs
       .filter((t) => t.id !== undefined)
@@ -121,35 +179,132 @@ async function getActiveTab(): Promise<chrome.tabs.Tab | null> {
 
 const recentFlagByTab = new Map<number, { url: string; at: number }>();
 
-async function handlePageMeta(meta: PageMeta, tabId: number): Promise<void> {
-  let session = await loadSession();
-  const settings = await loadSettings();
-
-  if (session.phase !== 'studying' || session.pausedRemainingMs !== null) {
-    if (session.phase === 'studying' || session.phase === 'break' || settings.showWhenIdle) {
-      await safeSendToTab(
-        tabId,
-        buildBaseOverlay(session, settings, defaultMoodForSession(session))
-      );
-    } else {
-      await safeSendToTab(
-        tabId,
-        buildBaseOverlay(session, settings, 'studying')
-      );
+function sanitizePageMeta(raw: PageMeta): PageMeta | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const hostname = typeof raw.hostname === 'string' ? raw.hostname.slice(0, 200) : '';
+  const pathname = typeof raw.pathname === 'string' ? raw.pathname.slice(0, 500) : '/';
+  const rawUrl = typeof raw.url === 'string' ? raw.url.slice(0, 2048) : '';
+  return {
+    url: rawUrl,
+    hostname,
+    pathname,
+    title: typeof raw.title === 'string' ? raw.title.slice(0, 160) : '',
+    heading: typeof raw.heading === 'string' ? raw.heading.slice(0, 160) : '',
+    description: typeof raw.description === 'string' ? raw.description.slice(0, 220) : '',
+    siteContext: {
+      platform: raw.siteContext?.platform ?? 'general',
+      section: typeof raw.siteContext?.section === 'string' ? raw.siteContext.section.slice(0, 40) : undefined,
+      channel: typeof raw.siteContext?.channel === 'string' ? raw.siteContext.channel.slice(0, 100) : undefined,
+      subreddit: typeof raw.siteContext?.subreddit === 'string' ? raw.siteContext.subreddit.slice(0, 60) : undefined
     }
+  };
+}
+
+function sanitizeSettingsPatch(rawPatch: unknown): Partial<Settings> {
+  if (!rawPatch || typeof rawPatch !== 'object') return {};
+  const p = rawPatch as Record<string, unknown>;
+  const out: Partial<Settings> = {};
+
+  if (typeof p.strictness === 'string' && VALID_STRICTNESS.has(p.strictness)) {
+    out.strictness = p.strictness as Settings['strictness'];
+  }
+  if (typeof p.soundEnabled === 'boolean') out.soundEnabled = p.soundEnabled;
+  if (typeof p.typingSound === 'string' && VALID_TYPING_SOUNDS.has(p.typingSound)) {
+    out.typingSound = p.typingSound as Settings['typingSound'];
+  }
+  if (typeof p.showWhenIdle === 'boolean') out.showWhenIdle = p.showWhenIdle;
+  if (typeof p.wellnessNudgesEnabled === 'boolean') out.wellnessNudgesEnabled = p.wellnessNudgesEnabled;
+  if (typeof p.partnerCatEnabled === 'boolean') out.partnerCatEnabled = p.partnerCatEnabled;
+  if (typeof p.roamingEnabled === 'boolean') out.roamingEnabled = p.roamingEnabled;
+  if (typeof p.catMinimized === 'boolean') out.catMinimized = p.catMinimized;
+  if (typeof p.catBreed === 'string' && VALID_BREEDS.has(p.catBreed)) {
+    out.catBreed = p.catBreed as Settings['catBreed'];
+  }
+  if (typeof p.catPersona === 'string' && VALID_PERSONAS.has(p.catPersona)) {
+    out.catPersona = p.catPersona as Settings['catPersona'];
+  }
+  if (typeof p.catAccessory === 'string' && VALID_ACCESSORIES.has(p.catAccessory)) {
+    out.catAccessory = p.catAccessory as Settings['catAccessory'];
+  }
+  if (typeof p.catName === 'string') out.catName = p.catName.trim().slice(0, 24);
+  if (typeof p.companionLang === 'string' && VALID_LANGS.has(p.companionLang)) {
+    out.companionLang = p.companionLang as Settings['companionLang'];
+  }
+  if (typeof p.focusLensEnabled === 'boolean') out.focusLensEnabled = p.focusLensEnabled;
+  if (typeof p.geminiNanoEnabled === 'boolean') out.geminiNanoEnabled = p.geminiNanoEnabled;
+  if (typeof p.autoPauseOnBlur === 'boolean') out.autoPauseOnBlur = p.autoPauseOnBlur;
+  if (typeof p.respectPinnedTabs === 'boolean') out.respectPinnedTabs = p.respectPinnedTabs;
+  if (typeof p.soundscape === 'string' && VALID_SOUNDSCAPES.has(p.soundscape)) {
+    out.soundscape = p.soundscape as Settings['soundscape'];
+  }
+  if (typeof p.soundscapeVolume === 'number' && Number.isFinite(p.soundscapeVolume)) {
+    out.soundscapeVolume = Math.max(0, Math.min(1, p.soundscapeVolume));
+  }
+  if (typeof p.searchEngine === 'string' && VALID_SEARCH_ENGINES.has(p.searchEngine as SearchEngine)) {
+    out.searchEngine = p.searchEngine as SearchEngine;
+  }
+  if (Array.isArray(p.customAllowHosts)) {
+    out.customAllowHosts = Array.from(
+      new Set(p.customAllowHosts.filter((s): s is string => typeof s === 'string').map((s) => normalizeHost(s)).filter(Boolean))
+    ).slice(0, 200);
+  }
+  if (Array.isArray(p.customBlockHosts)) {
+    out.customBlockHosts = Array.from(
+      new Set(p.customBlockHosts.filter((s): s is string => typeof s === 'string').map((s) => normalizeHost(s)).filter(Boolean))
+    ).slice(0, 200);
+  }
+  if (p.defaultDurationMinutes !== undefined) {
+    out.defaultDurationMinutes = clampInt(p.defaultDurationMinutes, 1, 180, 50);
+  }
+  if (p.defaultBreakMinutes !== undefined) {
+    out.defaultBreakMinutes = clampInt(p.defaultBreakMinutes, 1, 60, 10);
+  }
+  if (p.excusePassMinutes !== undefined) {
+    out.excusePassMinutes = clampInt(p.excusePassMinutes, 1, 15, 2);
+  }
+  if (p.catPosition && typeof p.catPosition === 'object') {
+    const pos = p.catPosition as Record<string, unknown>;
+    out.catPosition = {
+      right: clampInt(pos.right, 8, 4000, 24),
+      bottom: clampInt(pos.bottom, 8, 4000, 24)
+    };
+  }
+  if (p.semanticAi && typeof p.semanticAi === 'object') {
+    const ai = p.semanticAi as Record<string, unknown>;
+    if (typeof ai.enabled === 'boolean') {
+      out.semanticAi = { enabled: ai.enabled } as Settings['semanticAi'];
+    }
+  }
+  return out;
+}
+
+async function handlePageMeta(rawMeta: PageMeta, tabId: number): Promise<void> {
+  const meta = sanitizePageMeta(rawMeta);
+  if (!meta) return;
+
+  const [initialSession, settings, habit] = await Promise.all([
+    loadSession(),
+    loadSettings(),
+    loadHabit()
+  ]);
+
+  if (initialSession.phase !== 'studying' || initialSession.pausedRemainingMs !== null) {
+    await safeSendToTab(
+      tabId,
+      buildBaseOverlay(initialSession, settings, defaultMoodForSession(initialSession), habit.activeToy)
+    );
     return;
   }
 
-  if (session.pendingStareTabId === tabId) {
-    const stareReason = session.pendingStareReason ?? 'Back to studying';
-    session = {
-      ...session,
-      pendingStareTabId: null,
-      pendingStareReason: null
-    };
-    await saveSession(session);
+  if (initialSession.pendingStareTabId === tabId) {
+    const stareReason = initialSession.pendingStareReason ?? 'Back to studying';
+    const nextSession = await updateSession((cur) =>
+      cur.pendingStareTabId === tabId
+        ? { ...cur, pendingStareTabId: null, pendingStareReason: null }
+        : cur
+    );
     await safeSendToTab(tabId, {
-      ...buildBaseOverlay(session, settings, 'staring'),
+      ...buildBaseOverlay(nextSession, settings, 'staring', habit.activeToy),
       stareReason
     });
     return;
@@ -157,36 +312,39 @@ async function handlePageMeta(meta: PageMeta, tabId: number): Promise<void> {
 
   const host = normalizeHost(meta.hostname);
   const now = Date.now();
-  const activePass = session.excusePasses[host];
+  const activePass = initialSession.excusePasses[host];
   if (activePass && activePass.expiresAt > now) {
     await safeSendToTab(tabId, {
-      ...buildBaseOverlay(session, settings, 'excuse'),
+      ...buildBaseOverlay(initialSession, settings, 'excuse', habit.activeToy),
       excuse: { hostname: host, expiresAt: activePass.expiresAt }
     });
     return;
   }
 
-  const verdict = await classifyPage(meta, session, settings);
+  const verdict = await classifyPage(meta, initialSession, settings);
 
   // Track rolling navigation chain to detect multi-hop rabbit-hole drift
   const drift = evaluateRabbitHoleDrift(
-    session.recentChain,
+    initialSession.recentChain,
     meta,
     verdict.studyScore,
     verdict.distractionRisk,
     now
   );
-  session = { ...session, recentChain: drift.updatedChain };
 
   if (verdict.action === 'allow' && !drift.isRabbitHole) {
     recentFlagByTab.delete(tabId);
-    session = {
-      ...session,
-      lastStudyTabId: tabId,
-      lastStudyUrl: meta.url
-    };
-    await saveSession(session);
-    await safeSendToTab(tabId, buildBaseOverlay(session, settings, 'studying'));
+    const safeUrl = stripUrlForPrivacy(meta.url);
+    const updatedSession = await updateSession((cur) => {
+      if (cur.phase !== 'studying') return cur;
+      return {
+        ...cur,
+        recentChain: evaluateRabbitHoleDrift(cur.recentChain, meta, verdict.studyScore, verdict.distractionRisk, now).updatedChain,
+        lastStudyTabId: tabId,
+        lastStudyUrl: safeUrl
+      };
+    });
+    await safeSendToTab(tabId, buildBaseOverlay(updatedSession, settings, 'studying', habit.activeToy));
     return;
   }
 
@@ -201,21 +359,29 @@ async function handlePageMeta(meta: PageMeta, tabId: number): Promise<void> {
   }
   recentFlagByTab.set(tabId, { url: meta.url, at: now });
 
-  const [stats, habit] = await Promise.all([loadStats(), loadHabit()]);
-  const striked = recordStrikeAndCheckLock(session, host, settings, now);
-  session = striked.session;
-  await Promise.all([
-    saveSession(session),
-    saveHabit(recordHabitDrift(habit, now))
-  ]);
+  let strike = 1;
+  let locked = false;
+  const updatedSession = await updateSession((cur) => {
+    if (cur.phase !== 'studying') return cur;
+    const withChain = {
+      ...cur,
+      recentChain: evaluateRabbitHoleDrift(cur.recentChain, meta, verdict.studyScore, verdict.distractionRisk, now).updatedChain
+    };
+    const striked = recordStrikeAndCheckLock(withChain, host, settings, now);
+    strike = striked.strike;
+    locked = striked.locked;
+    return striked.session;
+  });
+
+  await updateHabit((cur) => recordHabitDrift(cur, now));
 
   if (effectiveAction === 'swat') {
     await safeSendToTab(tabId, {
-      ...buildBaseOverlay(session, settings, 'swatting'),
+      ...buildBaseOverlay(updatedSession, settings, 'swatting', habit.activeToy),
       warning: {
         reason: effectiveReason,
         countdownSeconds: 0,
-        strike: striked.strike,
+        strike,
         allowExcuse: false,
         requireGoalTyping: false,
         excuseMinutes: settings.excusePassMinutes,
@@ -228,16 +394,16 @@ async function handlePageMeta(meta: PageMeta, tabId: number): Promise<void> {
     return;
   }
 
-  await saveStats({ ...stats, warningsShown: stats.warningsShown + 1 });
+  await updateStats((cur) => ({ ...cur, warningsShown: cur.warningsShown + 1 }));
   const cfg = STRICTNESS_CONFIG[settings.strictness];
   await safeSendToTab(tabId, {
-    ...buildBaseOverlay(session, settings, 'warning'),
+    ...buildBaseOverlay(updatedSession, settings, 'warning', habit.activeToy),
     warning: {
       reason: effectiveReason,
       countdownSeconds: cfg.warningSeconds,
-      strike: striked.strike,
-      allowExcuse: !striked.locked,
-      requireGoalTyping: striked.strike >= 2,
+      strike,
+      allowExcuse: !locked,
+      requireGoalTyping: strike >= 2,
       excuseMinutes: settings.excusePassMinutes,
       hostname: host,
       url: meta.url,
@@ -255,38 +421,35 @@ async function performSwat(
   title?: string,
   parkFirst = false
 ): Promise<void> {
-  const [session, settings, stats, habitInitial] = await Promise.all([
-    loadSession(),
-    loadSettings(),
-    loadStats(),
-    loadHabit()
-  ]);
+  const [sessionBefore, settings] = await Promise.all([loadSession(), loadSettings()]);
+  const cleanHost = normalizeHost(hostname);
+  const shouldPark = Boolean(url) && (parkFirst || (sessionBefore.strikesByHost[cleanHost] ?? 0) >= 3);
 
-  let habit = habitInitial;
-  if (url && (parkFirst || (session.strikesByHost[normalizeHost(hostname)] ?? 0) >= 3)) {
-    habit = addParkedTab(habit, { url, title: title || hostname, hostname, reason });
-  }
-  habit = awardTreats(habit, 1);
-  habit = { ...habit, bondXp: habit.bondXp + 2 };
+  const habitAfter = await updateHabit((cur) => {
+    let next = cur;
+    if (shouldPark && url) {
+      next = addParkedTab(next, { url, title: title || cleanHost, hostname: cleanHost, reason });
+    }
+    next = awardTreats(next, 1);
+    return { ...next, bondXp: next.bondXp + 2 };
+  });
 
-  const result = await executeSafeTabSwat(tabId, reason, session, settings);
-  const updatedStats = recordBapStats(stats, hostname);
-  await Promise.all([saveStats(updatedStats), saveHabit(habit)]);
+  const result = await executeSafeTabSwat(tabId, reason, sessionBefore, settings);
+  await updateStats((cur) => recordBapStats(cur, cleanHost));
 
   const stareText = parkFirst
-    ? `Parked ${normalizeHost(hostname) || 'tab'} for your break`
-    : `Closed ${normalizeHost(hostname) || 'distraction'}`;
+    ? `Parked ${cleanHost || 'tab'} for your break`
+    : `Closed ${cleanHost || 'distraction'}`;
 
-  const nextSession: SessionState = {
-    ...session,
+  const nextSession = await updateSession((cur) => ({
+    ...cur,
     pendingStareTabId: result.redirectedInstead ? null : result.switchedToTabId,
     pendingStareReason: result.redirectedInstead ? null : stareText
-  };
-  await saveSession(nextSession);
+  }));
 
   if (!result.redirectedInstead && result.switchedToTabId !== null) {
     await safeSendToTab(result.switchedToTabId, {
-      ...buildBaseOverlay(nextSession, settings, 'staring'),
+      ...buildBaseOverlay(nextSession, settings, 'staring', habitAfter.activeToy),
       stareReason: stareText
     });
   }
@@ -314,51 +477,75 @@ chrome.runtime.onInstalled.addListener(async () => {
     saveHabit(check.habit)
   ]);
   scheduleWellnessAlarm(settings);
+
+  if (settings.soundscape !== 'off' && settings.soundscapeVolume > 0.005) {
+    await offscreenManager.setSoundscape(settings.soundscape, settings.soundscapeVolume);
+  }
 });
 
 chrome.runtime.onStartup.addListener(async () => {
-  const [session, settings, stats, habit] = await Promise.all([
-    loadSession(),
-    loadSettings(),
-    loadStats(),
-    loadHabit()
-  ]);
-  const check = applyDailyCheckIn(habit);
-  if (check.checkedIn) {
-    await saveHabit(check.habit);
+  const [session, settings] = await Promise.all([loadSession(), loadSettings()]);
+  await updateHabit((cur) => applyDailyCheckIn(cur).habit);
+  await clearExcuseAlarms();
+
+  const now = Date.now();
+  // Clean up expired sessions without crediting full duration for abandoned runs
+  if (session.phase !== 'idle' && session.endsAt !== null && session.endsAt <= now) {
+    const stopped = await updateSession((cur) => stopFocusSession(cur));
+    scheduleSessionAlarm(stopped);
+  } else if (session.phase !== 'idle') {
+    await updateSession((cur) => {
+      const prunedPasses: SessionState['excusePasses'] = {};
+      for (const [host, pass] of Object.entries(cur.excusePasses)) {
+        if (pass && pass.expiresAt > now) prunedPasses[host] = pass;
+      }
+      return { ...cur, excusePasses: prunedPasses };
+    });
   }
-  // Clear expired session cleanly after browser was closed past endsAt
-  if (session.phase !== 'idle' && session.endsAt !== null && session.endsAt <= Date.now()) {
-    const next = advanceSessionPhase(session, stats);
-    await Promise.all([saveSession(stopFocusSession(next.session)), saveStats(next.stats)]);
-    scheduleSessionAlarm(stopFocusSession(next.session));
-  }
+
   scheduleWellnessAlarm(settings);
+
+  // Restore ambient soundscape audio if user left it active before restarting browser
+  if (settings.soundscape !== 'off' && settings.soundscapeVolume > 0.005) {
+    await offscreenManager.setSoundscape(settings.soundscape, settings.soundscapeVolume);
+  }
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  recentFlagByTab.delete(tabId);
 });
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === ALARM_SESSION_END) {
-    const [session, stats, settings, habit] = await Promise.all([
-      loadSession(),
-      loadStats(),
-      loadSettings(),
-      loadHabit()
-    ]);
-    const wasStudying = session.phase === 'studying';
-    const next = advanceSessionPhase(session, stats);
-    await saveSession(next.session);
-    await saveStats(next.stats);
+    const settings = await loadSettings();
+    let wasStudying = false;
+    const prevStats = await loadStats();
+    const nextSession = await updateSession((cur) => {
+      wasStudying = cur.phase === 'studying';
+      return advanceSessionPhase(cur, prevStats).session;
+    });
+
     if (wasStudying) {
-      await saveHabit({ ...awardTreats(habit, 10), bondXp: habit.bondXp + 15 });
+      await Promise.all([
+        updateStats((cur) => ({
+          ...cur,
+          focusMinutes: cur.focusMinutes + nextSession.durationMinutes,
+          bestStreakMinutes: Math.max(cur.bestStreakMinutes, nextSession.durationMinutes)
+        })),
+        updateHabit((cur) => ({ ...awardTreats(cur, 10), bondXp: cur.bondXp + 15 }))
+      ]);
+      await clearExcuseAlarms();
     }
-    scheduleSessionAlarm(next.session);
+
+    scheduleSessionAlarm(nextSession);
     clearSemanticCache();
+    const activeToy = (await loadHabit()).activeToy;
     if (wasStudying) {
       const tabs = await chrome.tabs.query({});
-      const payload = buildBaseOverlay(next.session, settings, 'celebrate');
+      const payload = buildBaseOverlay(nextSession, settings, 'celebrate', activeToy);
       await Promise.all(tabs.filter((t) => t.id !== undefined).map((t) => safeSendToTab(t.id!, payload)));
     } else {
-      await broadcastOverlay(next.session, settings);
+      await broadcastOverlay(nextSession, settings, activeToy);
     }
     return;
   }
@@ -376,6 +563,18 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     ]);
     if (!settings.wellnessNudgesEnabled || !activeTab?.id) return;
     if (!settings.showWhenIdle && session.phase === 'idle') return;
+    // 25% chance to surprise the user with a gentle little gift alongside calm hangout
+    if (Math.random() < 0.25) {
+      const giftKind = pickRandomGift();
+      await updateHabit((cur) => recordGiftReceived(cur));
+      await safeSendToTab(activeTab.id, {
+        type: 'OVERLAY_ACTION',
+        action: 'gift',
+        giftKind,
+        text: getGiftLine(giftKind, settings.companionLang)
+      });
+      return;
+    }
     await safeSendToTab(activeTab.id, {
       type: 'OVERLAY_ACTION',
       action: 'wellness',
@@ -389,14 +588,14 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     const session = await loadSession();
     if (session.phase !== 'studying') return;
 
-    const [tabs, settings] = await Promise.all([chrome.tabs.query({}), loadSettings()]);
+    const [tabs, settings, habit] = await Promise.all([chrome.tabs.query({}), loadSettings(), loadHabit()]);
     for (const tab of tabs) {
       if (!tab.id || !tab.url) continue;
       try {
         const tabHost = normalizeHost(new URL(tab.url).hostname);
         if (hostMatches(tabHost, host)) {
           await safeSendToTab(tab.id, {
-            ...buildBaseOverlay(session, settings, 'swatting'),
+            ...buildBaseOverlay(session, settings, 'swatting', habit.activeToy),
             warning: {
               reason: `Your timed pass on ${host} ended`,
               countdownSeconds: 0,
@@ -415,39 +614,49 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
       }
     }
 
-    const updatedPasses = { ...session.excusePasses };
-    delete updatedPasses[host];
-    await saveSession({ ...session, excusePasses: updatedPasses });
+    await updateSession((cur) => {
+      const updatedPasses = { ...cur.excusePasses };
+      delete updatedPasses[host];
+      return { ...cur, excusePasses: updatedPasses };
+    });
   }
 });
 
 chrome.tabs.onActivated.addListener(async ({ tabId }) => {
-  let session = await loadSession();
-  const settings = await loadSettings();
+  const [session, settings, habit] = await Promise.all([loadSession(), loadSettings(), loadHabit()]);
 
   if (session.pendingStareTabId === tabId && session.phase === 'studying') {
     const stareReason = session.pendingStareReason ?? 'Back to studying';
-    session = { ...session, pendingStareTabId: null, pendingStareReason: null };
-    await saveSession(session);
+    const nextSession = await updateSession((cur) =>
+      cur.pendingStareTabId === tabId
+        ? { ...cur, pendingStareTabId: null, pendingStareReason: null }
+        : cur
+    );
     await safeSendToTab(tabId, {
-      ...buildBaseOverlay(session, settings, 'staring'),
+      ...buildBaseOverlay(nextSession, settings, 'staring', habit.activeToy),
       stareReason
     });
     return;
   }
 
-  await safeSendToTab(tabId, buildBaseOverlay(session, settings, defaultMoodForSession(session)));
+  if (session.phase === 'idle' && !settings.showWhenIdle) return;
+  await safeSendToTab(tabId, buildBaseOverlay(session, settings, defaultMoodForSession(session), habit.activeToy));
 });
 
-// Auto-pause focus timer when user leaves Chrome for another app window, and resume when back
+// Auto-pause focus timer when user leaves the browser for another app window, and resume when back
 chrome.windows.onFocusChanged.addListener(async (windowId) => {
-  const [session, settings] = await Promise.all([loadSession(), loadSettings()]);
-  if (!settings.autoPauseOnBlur || session.phase !== 'studying') return;
+  const session = await loadSession();
+  if (session.phase !== 'studying') return;
+  const settings = await loadSettings();
+  if (!settings.autoPauseOnBlur) return;
 
   if (windowId === chrome.windows.WINDOW_ID_NONE) {
     if (session.endsAt !== null && session.pausedRemainingMs === null) {
-      const paused = pauseFocusSession(session, Date.now(), true);
-      await saveSession(paused);
+      const paused = await updateSession((cur) =>
+        cur.phase === 'studying' && cur.endsAt !== null && cur.pausedRemainingMs === null
+          ? pauseFocusSession(cur, Date.now(), true)
+          : cur
+      );
       scheduleSessionAlarm(paused);
       await broadcastOverlay(paused, settings);
     }
@@ -455,34 +664,63 @@ chrome.windows.onFocusChanged.addListener(async (windowId) => {
   }
 
   if (session.autoPausedByBlur && session.pausedRemainingMs !== null) {
-    const resumed = resumeFocusSession(session, Date.now());
-    await saveSession(resumed);
+    const resumed = await updateSession((cur) =>
+      cur.autoPausedByBlur && cur.pausedRemainingMs !== null ? resumeFocusSession(cur, Date.now()) : cur
+    );
     scheduleSessionAlarm(resumed);
     await broadcastOverlay(resumed, settings);
   }
 });
 
 chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendResponse) => {
+  // Verify same-extension origin
+  if (sender.id !== chrome.runtime.id) {
+    sendResponse({ ok: false, error: 'Unauthorized sender' });
+    return false;
+  }
+
+  if (!rawMessage || typeof rawMessage !== 'object' || typeof rawMessage.type !== 'string') {
+    sendResponse({ ok: false, error: 'Invalid message' });
+    return false;
+  }
+
+  // Extension pages opened in tabs (Settings, Focus Tab) have sender.tab defined,
+  // so verify trust via extension origin rather than sender.tab alone.
+  const extensionOrigin = chrome.runtime.getURL('');
+  const isExtensionOrigin =
+    typeof sender.url === 'string'
+      ? sender.url.startsWith(extensionOrigin)
+      : sender.tab === undefined;
+
+  if (!isExtensionOrigin && !CONTENT_SCRIPT_ALLOWED.has(rawMessage.type)) {
+    sendResponse({ ok: false, error: 'Forbidden from content script' });
+    return false;
+  }
+
+  if (rawMessage.type === 'OFFSCREEN_EMBED_STATUS') {
+    const offscreenUrl = chrome.runtime.getURL('offscreen/offscreen.html');
+    if (sender.url !== offscreenUrl) {
+      sendResponse({ ok: false, error: 'Forbidden status origin' });
+      return false;
+    }
+  }
+
   const handle = async (): Promise<unknown> => {
     switch (rawMessage.type) {
       case 'GET_SNAPSHOT': {
-        const [session, settings, stats, rawHabit, activeTab, nanoAvail] = await Promise.all([
+        const [session, settings, stats, activeTab, nanoAvail] = await Promise.all([
           loadSession(),
           loadSettings(),
           loadStats(),
-          loadHabit(),
           getActiveTab(),
           isGeminiNanoAvailable()
         ]);
-        const check = applyDailyCheckIn(rawHabit);
-        if (check.checkedIn) {
-          await saveHabit(check.habit);
-        }
+        const habit = await updateHabit((cur) => applyDailyCheckIn(cur).habit);
         const snapshot: PurrBapSnapshot = {
           session,
           settings,
           stats,
-          habit: check.habit,
+          habit,
           activeTabId: activeTab?.id ?? null,
           suggestedGoal: suggestGoalFromTab(activeTab?.title, activeTab?.url),
           geminiNanoAvailable: nanoAvail
@@ -491,25 +729,24 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
       }
 
       case 'START_SESSION': {
-        const [settings, prev, activeTab] = await Promise.all([
-          loadSettings(),
-          loadSession(),
-          getActiveTab()
-        ]);
-        const next = startFocusSession(
-          prev,
-          rawMessage.goal,
-          rawMessage.durationMinutes,
-          rawMessage.breakMinutes
-        );
-        if (activeTab?.id !== undefined && !isLikelyDistractionTab(activeTab.url, activeTab.title)) {
-          next.lastStudyTabId = activeTab.id;
-          next.lastStudyUrl = activeTab.url ?? null;
-        } else {
-          next.lastStudyTabId = null;
-          next.lastStudyUrl = null;
-        }
-        await saveSession(next);
+        const [settings, activeTab] = await Promise.all([loadSettings(), getActiveTab()]);
+        await clearExcuseAlarms();
+        recentFlagByTab.clear();
+        const safeStudyUrl =
+          activeTab?.id !== undefined && !isLikelyDistractionTab(activeTab.url, activeTab.title)
+            ? stripUrlForPrivacy(activeTab.url)
+            : null;
+        const next = await updateSession((prev) => {
+          const started = startFocusSession(
+            prev,
+            typeof rawMessage.goal === 'string' ? rawMessage.goal : '',
+            rawMessage.durationMinutes,
+            rawMessage.breakMinutes
+          );
+          started.lastStudyTabId = safeStudyUrl && activeTab?.id !== undefined ? activeTab.id : null;
+          started.lastStudyUrl = safeStudyUrl;
+          return started;
+        });
         clearSemanticCache();
         scheduleSessionAlarm(next);
         await broadcastOverlay(next, settings);
@@ -517,27 +754,26 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
       }
 
       case 'PAUSE_SESSION': {
-        const [session, settings] = await Promise.all([loadSession(), loadSettings()]);
-        const next = pauseFocusSession(session);
-        await saveSession(next);
+        const settings = await loadSettings();
+        const next = await updateSession((cur) => pauseFocusSession(cur));
         scheduleSessionAlarm(next);
         await broadcastOverlay(next, settings);
         return { ok: true, session: next };
       }
 
       case 'RESUME_SESSION': {
-        const [session, settings] = await Promise.all([loadSession(), loadSettings()]);
-        const next = resumeFocusSession(session);
-        await saveSession(next);
+        const settings = await loadSettings();
+        const next = await updateSession((cur) => resumeFocusSession(cur));
         scheduleSessionAlarm(next);
         await broadcastOverlay(next, settings);
         return { ok: true, session: next };
       }
 
       case 'STOP_SESSION': {
-        const [session, settings] = await Promise.all([loadSession(), loadSettings()]);
-        const next = stopFocusSession(session);
-        await saveSession(next);
+        const settings = await loadSettings();
+        await clearExcuseAlarms();
+        recentFlagByTab.clear();
+        const next = await updateSession((cur) => stopFocusSession(cur));
         scheduleSessionAlarm(next);
         clearSemanticCache();
         await broadcastOverlay(next, settings);
@@ -546,21 +782,20 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
       }
 
       case 'UPDATE_SETTINGS': {
-        const current = await loadSettings();
-        const next: Settings = {
+        const cleanPatch = sanitizeSettingsPatch(rawMessage.patch);
+        const next = await updateSettings((current) => ({
           ...current,
-          ...rawMessage.patch,
+          ...cleanPatch,
           catPosition: {
             ...current.catPosition,
-            ...(rawMessage.patch.catPosition ?? {})
+            ...(cleanPatch.catPosition ?? {})
           },
           semanticAi: {
             ...current.semanticAi,
-            ...(rawMessage.patch.semanticAi ?? {})
+            ...(cleanPatch.semanticAi ?? {})
           }
-        };
-        await saveSettings(next);
-        if (rawMessage.patch.wellnessNudgesEnabled !== undefined) {
+        }));
+        if (cleanPatch.wellnessNudgesEnabled !== undefined) {
           scheduleWellnessAlarm(next);
         }
         const session = await loadSession();
@@ -576,31 +811,27 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
       }
 
       case 'USER_REQUEST_EXCUSE': {
-        const [session, settings, stats] = await Promise.all([
-          loadSession(),
-          loadSettings(),
-          loadStats()
-        ]);
-        const host = normalizeHost(rawMessage.hostname);
+        const [session, settings, habit] = await Promise.all([loadSession(), loadSettings(), loadHabit()]);
+        const host = normalizeHost(typeof rawMessage.hostname === 'string' ? rawMessage.hostname : '');
+        const reason = typeof rawMessage.reason === 'string' ? rawMessage.reason.slice(0, 140) : '';
+        const typedGoal = typeof rawMessage.typedGoal === 'string' ? rawMessage.typedGoal.slice(0, 120) : undefined;
         const strike = session.strikesByHost[host] ?? 1;
         const requireGoalTyping = strike >= 2;
 
-        // First enforce anti-habituation goal confirmation and basic reason check
         const localCheck = evaluateExcuseLocally(
-          rawMessage.reason,
+          reason,
           settings.excusePassMinutes,
           requireGoalTyping,
           session.goal,
-          rawMessage.typedGoal
+          typedGoal
         );
 
         let decision = localCheck;
-        // Optionally let local Gemini Nano act as a playful AI bouncer on the reason
         if (localCheck.approved && settings.geminiNanoEnabled) {
           const nanoJudge = await judgeExcuseWithGeminiNano(
             session.goal,
             host,
-            rawMessage.reason,
+            reason,
             settings.excusePassMinutes
           );
           if (nanoJudge) {
@@ -612,25 +843,24 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
           return { ok: true, approved: false, reply: decision.reply };
         }
 
-        const granted = grantExcusePass(
-          session,
-          stats,
-          host,
-          rawMessage.reason,
-          decision.grantedMinutes
-        );
-        await saveSession(granted.session);
-        await saveStats(granted.stats);
+        let expiresAt = Date.now() + decision.grantedMinutes * 60 * 1000;
+        const nextSession = await updateSession((cur) => {
+          const dummyStats = createDefaultStats();
+          const granted = grantExcusePass(cur, dummyStats, host, reason, decision.grantedMinutes);
+          expiresAt = granted.expiresAt;
+          return granted.session;
+        });
+        await updateStats((cur) => ({ ...cur, excusesGranted: cur.excusesGranted + 1 }));
 
-        chrome.alarms.create(`${ALARM_EXCUSE_PREFIX}${host}`, { when: granted.expiresAt });
+        chrome.alarms.create(`${ALARM_EXCUSE_PREFIX}${host}`, { when: expiresAt });
 
         if (sender.tab?.id !== undefined) {
           await safeSendToTab(sender.tab.id, {
-            ...buildBaseOverlay(granted.session, settings, 'excuse'),
-            excuse: { hostname: host, expiresAt: granted.expiresAt }
+            ...buildBaseOverlay(nextSession, settings, 'excuse', habit.activeToy),
+            excuse: { hostname: host, expiresAt }
           });
         }
-        return { ok: true, approved: true, reply: decision.reply, expiresAt: granted.expiresAt };
+        return { ok: true, approved: true, reply: decision.reply, expiresAt };
       }
 
       case 'USER_PARK_TAB': {
@@ -648,125 +878,213 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
       }
 
       case 'OPEN_PARKED_TAB': {
-        const habit = await loadHabit();
-        const item = habit.parkedTabs.find((t) => t.id === rawMessage.id);
-        if (item) {
-          await chrome.tabs.create({ url: item.url, active: true });
-          await saveHabit({ ...habit, parkedTabs: habit.parkedTabs.filter((t) => t.id !== rawMessage.id) });
+        let targetUrl: string | null = null;
+        await updateHabit((habit) => {
+          const item = habit.parkedTabs.find((t) => t.id === rawMessage.id);
+          if (item && isSafeHttpUrl(item.url)) {
+            targetUrl = item.url;
+          }
+          return { ...habit, parkedTabs: habit.parkedTabs.filter((t) => t.id !== rawMessage.id) };
+        });
+        if (targetUrl) {
+          await chrome.tabs.create({ url: targetUrl, active: true });
         }
         return { ok: true };
       }
 
       case 'OPEN_ALL_PARKED_TABS': {
-        const habit = await loadHabit();
-        for (const item of habit.parkedTabs) {
-          await chrome.tabs.create({ url: item.url, active: false });
+        let urls: string[] = [];
+        await updateHabit((habit) => {
+          urls = habit.parkedTabs.map((t) => t.url).filter(isSafeHttpUrl);
+          return { ...habit, parkedTabs: [] };
+        });
+        for (const url of urls.slice(0, 15)) {
+          await chrome.tabs.create({ url, active: false });
         }
-        await saveHabit({ ...habit, parkedTabs: [] });
         return { ok: true };
       }
 
       case 'REMOVE_PARKED_TAB': {
-        const habit = await loadHabit();
-        await saveHabit({ ...habit, parkedTabs: habit.parkedTabs.filter((t) => t.id !== rawMessage.id) });
+        await updateHabit((habit) => ({
+          ...habit,
+          parkedTabs: habit.parkedTabs.filter((t) => t.id !== rawMessage.id)
+        }));
         return { ok: true };
       }
 
       case 'CLEAR_PARKED_TABS': {
-        const habit = await loadHabit();
-        await saveHabit({ ...habit, parkedTabs: [] });
+        await updateHabit((habit) => ({ ...habit, parkedTabs: [] }));
         return { ok: true };
       }
 
       case 'UNLOCK_ACCESSORY': {
-        const [habit, settings] = await Promise.all([loadHabit(), loadSettings()]);
         const spec = ACCESSORY_COSTS[rawMessage.accessory];
         if (!spec) return { ok: false, error: 'Unknown accessory' };
 
-        if (habit.unlockedAccessories.includes(rawMessage.accessory)) {
-          const nextSettings = { ...settings, catAccessory: rawMessage.accessory };
-          await saveSettings(nextSettings);
-          await broadcastOverlay(await loadSession(), nextSettings);
-          return { ok: true, habit, settings: nextSettings };
-        }
+        let ok = true;
+        let error = '';
+        const nextHabit = await updateHabit((habit) => {
+          if (habit.unlockedAccessories.includes(rawMessage.accessory)) {
+            return habit;
+          }
+          if (habit.treats < spec.cost) {
+            ok = false;
+            error = `Need ${spec.cost} treats to unlock ${spec.label}.`;
+            return habit;
+          }
+          return {
+            ...habit,
+            treats: habit.treats - spec.cost,
+            unlockedAccessories: [...habit.unlockedAccessories, rawMessage.accessory]
+          };
+        });
+        if (!ok) return { ok: false, error };
 
-        if (habit.treats < spec.cost) {
-          return { ok: false, error: `Need ${spec.cost} treats to unlock ${spec.label}.` };
-        }
-
-        const nextHabit = {
-          ...habit,
-          treats: habit.treats - spec.cost,
-          unlockedAccessories: [...habit.unlockedAccessories, rawMessage.accessory]
-        };
-        const nextSettings = { ...settings, catAccessory: rawMessage.accessory };
-        await Promise.all([saveHabit(nextHabit), saveSettings(nextSettings)]);
-        await broadcastOverlay(await loadSession(), nextSettings);
+        const nextSettings = await updateSettings((cur) => ({ ...cur, catAccessory: rawMessage.accessory }));
+        await broadcastOverlay(await loadSession(), nextSettings, nextHabit.activeToy);
         return { ok: true, habit: nextHabit, settings: nextSettings };
       }
 
       case 'PET_CAT': {
-        const habit = await loadHabit();
-        const res = awardHangoutInteraction(habit);
-        await saveHabit(res.habit);
-        return { ok: true, bondXp: res.habit.bondXp, treats: res.habit.treats, earnedTreat: res.earnedTreat };
+        let earnedTreat = false;
+        const nextHabit = await updateHabit((habit) => {
+          const res = awardHangoutInteraction(habit);
+          earnedTreat = res.earnedTreat;
+          return res.habit;
+        });
+        return { ok: true, bondXp: nextHabit.bondXp, treats: nextHabit.treats, earnedTreat };
       }
 
       case 'PLAY_YARN': {
-        const habit = await loadHabit();
-        const res = awardHangoutInteraction(habit);
-        await saveHabit(res.habit);
-        return { ok: true, bondXp: res.habit.bondXp, treats: res.habit.treats, earnedTreat: res.earnedTreat };
+        let earnedTreat = false;
+        const nextHabit = await updateHabit((habit) => {
+          const res = awardHangoutInteraction(habit);
+          earnedTreat = res.earnedTreat;
+          return res.habit;
+        });
+        return { ok: true, bondXp: nextHabit.bondXp, treats: nextHabit.treats, earnedTreat };
       }
 
       case 'FEED_CAT': {
-        const habit = await loadHabit();
-        const res = feedCatSnack(habit);
-        await saveHabit(res.habit);
-        return { ok: true, bondXp: res.habit.bondXp, treats: res.habit.treats, gourmet: res.gourmet };
+        let gourmet = false;
+        const nextHabit = await updateHabit((habit) => {
+          const res = feedCatSnack(habit);
+          gourmet = res.gourmet;
+          return res.habit;
+        });
+        return { ok: true, bondXp: nextHabit.bondXp, treats: nextHabit.treats, gourmet };
       }
 
       case 'BOOP_CAT': {
-        const habit = await loadHabit();
-        const nextHabit = { ...habit, bondXp: habit.bondXp + 1, lastCaredAt: Date.now() };
-        await saveHabit(nextHabit);
+        const nextHabit = await updateHabit((habit) => recordBoop(habit));
         return { ok: true, bondXp: nextHabit.bondXp, treats: nextHabit.treats };
       }
 
-      case 'TRIGGER_OVERLAY_ACTION': {
-        const [activeTab, habit] = await Promise.all([getActiveTab(), loadHabit()]);
-        let nextHabit = habit;
-        let earnedTreat = false;
-        let gourmet = false;
-        if (rawMessage.action === 'pet' || rawMessage.action === 'yarn') {
-          const res = awardHangoutInteraction(habit);
-          nextHabit = res.habit;
-          earnedTreat = res.earnedTreat;
-          await saveHabit(nextHabit);
-        } else if (rawMessage.action === 'feed') {
-          const res = feedCatSnack(habit);
-          nextHabit = res.habit;
-          gourmet = res.gourmet;
-          await saveHabit(nextHabit);
-        } else if (rawMessage.action === 'boop') {
-          nextHabit = { ...habit, bondXp: habit.bondXp + 1, lastCaredAt: Date.now() };
-          await saveHabit(nextHabit);
+      case 'ADD_SMALL_WIN': {
+        const text = typeof rawMessage.text === 'string' ? rawMessage.text : '';
+        const nextHabit = await updateHabit((habit) => addSmallWin(habit, text));
+        return { ok: true, habit: nextHabit };
+      }
+
+      case 'DRAW_SMALL_WIN': {
+        const habit = await loadHabit();
+        if (habit.smallWins.length === 0) {
+          return { ok: true, win: null };
         }
+        const win = habit.smallWins[Math.floor(Math.random() * habit.smallWins.length)];
+        return { ok: true, win };
+      }
+
+      case 'LOG_BREATH': {
+        const nextHabit = await updateHabit((habit) => recordCalmBreath(habit));
+        return { ok: true, habit: nextHabit };
+      }
+
+      case 'LOG_GIFT': {
+        const settings = await loadSettings();
+        const giftKind = pickRandomGift();
+        const nextHabit = await updateHabit((habit) => recordGiftReceived(habit));
+        return { ok: true, habit: nextHabit, giftKind, text: getGiftLine(giftKind, settings.companionLang) };
+      }
+
+      case 'SET_FEELING': {
+        if (!VALID_FEELINGS.has(rawMessage.feeling)) return { ok: false, error: 'Invalid feeling' };
+        const [settings, activeTab] = await Promise.all([loadSettings(), getActiveTab()]);
+        const nextHabit = await updateHabit((habit) => setUserFeeling(habit, rawMessage.feeling));
         if (activeTab?.id !== undefined) {
           await safeSendToTab(activeTab.id, {
             type: 'OVERLAY_ACTION',
-            action: rawMessage.action
+            action: `mood-${rawMessage.feeling}` as OverlayActionMessage['action']
           });
         }
-        return { ok: true, bondXp: nextHabit.bondXp, treats: nextHabit.treats, earnedTreat, gourmet };
+        return { ok: true, habit: nextHabit, reply: getGiftLine('flower', settings.companionLang) };
+      }
+
+      case 'SET_TOY': {
+        if (!VALID_TOYS.has(rawMessage.toy)) return { ok: false, error: 'Invalid toy' };
+        const [session, settings, activeTab] = await Promise.all([loadSession(), loadSettings(), getActiveTab()]);
+        const nextHabit = await updateHabit((habit) => setActiveToy(habit, rawMessage.toy));
+        await broadcastOverlay(session, settings, nextHabit.activeToy);
+        if (activeTab?.id !== undefined) {
+          await safeSendToTab(activeTab.id, {
+            type: 'OVERLAY_ACTION',
+            action: rawMessage.toy
+          });
+        }
+        return { ok: true, habit: nextHabit };
+      }
+
+      case 'TRIGGER_OVERLAY_ACTION': {
+        const [activeTab, settings] = await Promise.all([getActiveTab(), loadSettings()]);
+        let earnedTreat = false;
+        let gourmet = false;
+        let giftKind = rawMessage.giftKind;
+        let giftText: string | undefined;
+
+        const nextHabit = await updateHabit((habit) => {
+          if (rawMessage.action === 'pet' || rawMessage.action === 'yarn' || rawMessage.action === 'butterfly' || rawMessage.action === 'feather') {
+            const res = awardHangoutInteraction(habit);
+            earnedTreat = res.earnedTreat;
+            return res.habit;
+          }
+          if (rawMessage.action === 'feed') {
+            const res = feedCatSnack(habit);
+            gourmet = res.gourmet;
+            return res.habit;
+          }
+          if (rawMessage.action === 'boop') {
+            return recordBoop(habit);
+          }
+          if (rawMessage.action === 'gift') {
+            giftKind = giftKind ?? pickRandomGift();
+            giftText = getGiftLine(giftKind, settings.companionLang);
+            return recordGiftReceived(habit);
+          }
+          return habit;
+        });
+
+        if (activeTab?.id !== undefined) {
+          await safeSendToTab(activeTab.id, {
+            type: 'OVERLAY_ACTION',
+            action: rawMessage.action,
+            giftKind,
+            text: giftText
+          });
+        }
+        return { ok: true, bondXp: nextHabit.bondXp, treats: nextHabit.treats, earnedTreat, gourmet, giftKind, text: giftText };
       }
 
       case 'SET_SOUNDSCAPE': {
-        const settings = await loadSettings();
-        settings.soundscape = rawMessage.soundscape;
-        settings.soundscapeVolume = Math.max(0, Math.min(1, rawMessage.volume));
-        await saveSettings(settings);
+        if (!VALID_SOUNDSCAPES.has(rawMessage.soundscape)) return { ok: false, error: 'Invalid soundscape' };
+        const safeVol = Math.max(0, Math.min(1, Number.isFinite(rawMessage.volume) ? rawMessage.volume : 0));
+        const settings = await updateSettings((cur) => ({
+          ...cur,
+          soundscape: rawMessage.soundscape,
+          soundscapeVolume: safeVol
+        }));
+        const session = await loadSession();
         await offscreenManager.setSoundscape(settings.soundscape, settings.soundscapeVolume);
+        await broadcastOverlay(session, settings);
         return { ok: true, settings };
       }
 
@@ -787,27 +1105,31 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
       }
 
       case 'STARE_DONE': {
-        const [session, settings] = await Promise.all([loadSession(), loadSettings()]);
+        const [session, settings, habit] = await Promise.all([loadSession(), loadSettings(), loadHabit()]);
         if (sender.tab?.id !== undefined) {
           await safeSendToTab(
             sender.tab.id,
-            buildBaseOverlay(session, settings, defaultMoodForSession(session))
+            buildBaseOverlay(session, settings, defaultMoodForSession(session), habit.activeToy)
           );
         }
         return { ok: true };
       }
 
       case 'SAVE_CAT_POSITION': {
-        const settings = await loadSettings();
-        settings.catPosition = rawMessage.position;
-        await saveSettings(settings);
+        if (rawMessage.position && typeof rawMessage.position === 'object') {
+          const right = clampInt(rawMessage.position.right, 8, 4000, 24);
+          const bottom = clampInt(rawMessage.position.bottom, 8, 4000, 24);
+          await updateSettings((cur) => ({ ...cur, catPosition: { right, bottom } }));
+        }
         return { ok: true };
       }
 
       case 'SET_CAT_MINIMIZED': {
-        const [settings, session] = await Promise.all([loadSettings(), loadSession()]);
-        settings.catMinimized = rawMessage.minimized;
-        await saveSettings(settings);
+        const minimized = Boolean(rawMessage.minimized);
+        const [settings, session] = await Promise.all([
+          updateSettings((cur) => ({ ...cur, catMinimized: minimized })),
+          loadSession()
+        ]);
         await broadcastOverlay(session, settings);
         return { ok: true };
       }
@@ -819,47 +1141,59 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
       }
 
       case 'SEMANTIC_DOWNLOAD': {
-        const settings = await loadSettings();
-        settings.semanticAi.status = 'downloading';
-        settings.semanticAi.progress = 0;
-        settings.semanticAi.lastError = null;
-        await saveSettings(settings);
+        await updateSettings((cur) => ({
+          ...cur,
+          semanticAi: {
+            ...cur.semanticAi,
+            status: 'downloading',
+            progress: 0,
+            lastError: null
+          }
+        }));
 
         const result = await offscreenManager.downloadModel();
-        const latest = await loadSettings();
-        if (result.ok) {
-          latest.semanticAi.downloaded = true;
-          latest.semanticAi.enabled = true;
-          latest.semanticAi.status = 'ready';
-          latest.semanticAi.progress = 100;
-          latest.semanticAi.lastError = null;
-          latest.semanticAi.lastUsedAt = Date.now();
-        } else {
-          latest.semanticAi.status = 'error';
-          latest.semanticAi.lastError = result.error ?? 'Download failed';
-        }
-        await saveSettings(latest);
+        const latest = await updateSettings((cur) => ({
+          ...cur,
+          semanticAi: result.ok
+            ? {
+                ...cur.semanticAi,
+                downloaded: true,
+                enabled: true,
+                status: 'ready',
+                progress: 100,
+                lastError: null,
+                lastUsedAt: Date.now()
+              }
+            : {
+                ...cur.semanticAi,
+                status: 'error',
+                lastError: result.error ?? 'Download failed'
+              }
+        }));
         return { ok: result.ok, error: result.error, settings: latest };
       }
 
       case 'SEMANTIC_DELETE': {
         await offscreenManager.deleteModel();
         clearSemanticCache();
-        const latest = await loadSettings();
-        latest.semanticAi = {
-          enabled: false,
-          downloaded: false,
-          status: 'disabled',
-          progress: 0,
-          lastError: null,
-          lastUsedAt: null
-        };
-        await saveSettings(latest);
+        const latest = await updateSettings((cur) => ({
+          ...cur,
+          semanticAi: {
+            enabled: false,
+            downloaded: false,
+            status: 'disabled',
+            progress: 0,
+            lastError: null,
+            lastUsedAt: null
+          }
+        }));
         return { ok: true, settings: latest };
       }
 
       case 'SEMANTIC_TEST': {
-        const res = await offscreenManager.scorePage(rawMessage.goal, rawMessage.sampleTitle);
+        const goal = typeof rawMessage.goal === 'string' ? rawMessage.goal.slice(0, 200) : '';
+        const sampleTitle = typeof rawMessage.sampleTitle === 'string' ? rawMessage.sampleTitle.slice(0, 200) : '';
+        const res = await offscreenManager.scorePage(goal, sampleTitle);
         if (!res) {
           return { ok: false, error: 'Model is not loaded or timed out.' };
         }
@@ -867,15 +1201,15 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
       }
 
       case 'OFFSCREEN_EMBED_STATUS': {
-        const latest = await loadSettings();
-        latest.semanticAi.status = rawMessage.status;
-        if (rawMessage.progress !== undefined) {
-          latest.semanticAi.progress = rawMessage.progress;
-        }
-        if (rawMessage.error !== undefined) {
-          latest.semanticAi.lastError = rawMessage.error;
-        }
-        await saveSettings(latest);
+        await updateSettings((cur) => ({
+          ...cur,
+          semanticAi: {
+            ...cur.semanticAi,
+            status: rawMessage.status,
+            progress: typeof rawMessage.progress === 'number' ? clampInt(rawMessage.progress, 0, 100, cur.semanticAi.progress) : cur.semanticAi.progress,
+            lastError: rawMessage.error !== undefined ? String(rawMessage.error).slice(0, 200) : cur.semanticAi.lastError
+          }
+        }));
         return { ok: true };
       }
 

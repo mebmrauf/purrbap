@@ -1,4 +1,5 @@
 import { DISTRACTION_KEYWORDS, DISTRACTION_SUBREDDITS, HIGH_RISK_HOSTS } from './constants';
+import { keywordMatches } from './format';
 import { hostMatches, normalizeHost } from './hash';
 
 const SKIP_TITLES = new Set([
@@ -21,7 +22,7 @@ const SKIP_TITLES = new Set([
 
 function hasDistractionKeyword(rawTitle: string): boolean {
   const lower = rawTitle.toLowerCase();
-  return DISTRACTION_KEYWORDS.some((kw) => lower.includes(kw));
+  return DISTRACTION_KEYWORDS.some((kw) => keywordMatches(lower, kw));
 }
 
 /**

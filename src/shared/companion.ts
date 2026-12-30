@@ -1,4 +1,4 @@
-import type { CompanionLang } from './types';
+import type { CompanionLang, DailyStats, GiftKind, HabitData, UserFeeling } from './types';
 
 export type DayMood = 'morning' | 'afternoon' | 'evening' | 'night' | 'latenight';
 
@@ -47,6 +47,8 @@ interface PhraseSet {
   booped: string[];
   nap: string[];
   wake: string[];
+  playfight: string[];
+  bonk: string[];
   celebrate: string;
   breakRitual: string;
   greetings: Record<DayMood, string>;
@@ -104,6 +106,16 @@ const PHRASES: Record<CompanionLang, PhraseSet> = {
       'Big stretch! Ready to hang out.',
       'Yawn... oh, hello again.',
       '{name} is awake and watching your cursor.'
+    ],
+    playfight: [
+      'Play fight! Bap, bap, hug.',
+      'Tiny paw wrestling break.',
+      'They squabbled for 2 seconds and are best friends again.'
+    ],
+    bonk: [
+      'BONK! Both leaped for the same one.',
+      'Head-to-head collision. Both are dizzy and giggling.',
+      'Oops, tiny forehead bonk!'
     ],
     celebrate: 'Session complete. You earned that break.',
     breakRitual: '20-20-20: look 20 ft away for 20s and drink water.',
@@ -167,6 +179,16 @@ const PHRASES: Record<CompanionLang, PhraseSet> = {
       'Abar uthe porechi, hello.',
       '{name} ready tomar pashe thakte.'
     ],
+    playfight: [
+      'Choto khunshuti! Bap, bap, abar bhab.',
+      'Dujone play fight kore abar hug korlo.',
+      'Ektu maramari, ekhon abar best friend.'
+    ],
+    bonk: [
+      'BONK! Dujone eki shathe lap diye dhakka.',
+      'Kopal e kopal e choto bonk!',
+      'Dujonei matha ghure heshe dilo.'
+    ],
     celebrate: 'Session done! Ebar bhalo kore break nao.',
     breakRitual: 'Ektu pani khao ar 20s dure takao.',
     greetings: {
@@ -204,7 +226,7 @@ const PHRASES: Record<CompanionLang, PhraseSet> = {
     wellness: [
       'একটু পানি খেয়ে নাও তো?',
       'চোখকে বিশ্রাম দাও: ২০ সেকেন্ড দূরে তাকাও।',
-      'কাঁধ দুটো একটু হালকা করে ঘোরও।',
+      'কাঁধ দুটো একটু হালকা করে ঘোরাও।',
       '{name} এর সাথে একটু হাত-পা ছাড়ো।'
     ],
     fed: [
@@ -228,6 +250,16 @@ const PHRASES: Record<CompanionLang, PhraseSet> = {
       'বড় একটা আড়মোড়া ভেঙে উঠলাম!',
       'আবার জেগে গেছি, হ্যালো।',
       '{name} আবার তোমার পাশে আছে।'
+    ],
+    playfight: [
+      'দুষ্টুমি খুনসুটি! একটু পরেই আবার ভাব।',
+      'দুজন মিলে খেলায় মেতে উঠেছে।',
+      'প্যাঁক প্যাঁক করে আবার জড়িয়ে ধরল।'
+    ],
+    bonk: [
+      'বংক! দুজনেই একসাথে লাফ দিয়ে ধাক্কা খেল।',
+      'কপালে কপালে মিষ্টি টক্কর!',
+      'দুজনই হেসে গড়াগড়ি খাচ্ছে।'
     ],
     celebrate: 'সেশন শেষ! এবার সুন্দর একটি বিরতি নাও।',
     breakRitual: 'একটু পানি খাও এবং ২০ সেকেন্ড দূরে তাকাও।',
@@ -255,7 +287,9 @@ export type CompanionLineKind =
   | 'fed'
   | 'booped'
   | 'nap'
-  | 'wake';
+  | 'wake'
+  | 'playfight'
+  | 'bonk';
 
 export function pickCompanionLine(
   kind: CompanionLineKind,
@@ -275,6 +309,78 @@ export function getCareMoodLabel(lastCaredAt?: number, now = Date.now()): string
   if (minsAgo < 60) return 'Playful';
   if (minsAgo < 240) return 'Cozy';
   return 'Sleepy';
+}
+
+const FEELING_LINES: Record<CompanionLang, Record<UserFeeling, string>> = {
+  en: {
+    good: 'Love that energy. Celebrating with you.',
+    tired: 'Brought warm tea and a blanket. Go gently.',
+    stressed: 'Let us take 30 calm seconds to breathe together.',
+    low: 'I am right here. Small steps count today.'
+  },
+  banglish: {
+    good: 'Darun energy! Tomar sathe celebrate korchi.',
+    tired: 'Cha ar blanket enechi. Ektu aram koro.',
+    stressed: 'Cholo 30 second shanto hoye shash nei.',
+    low: 'Ami pashei achi. Choto step o boro kotha.'
+  },
+  bn: {
+    good: 'দারুণ এনার্জি! তোমার সাথেই আনন্দ করছি।',
+    tired: 'গরম চা আর কম্বল এনেছি। আজ একটু ধীরে চলো।',
+    stressed: 'চলো ৩০ সেকেন্ড শান্ত হয়ে একসাথে শ্বাস নিই।',
+    low: 'আমি তোমার পাশেই আছি। ছোট পদক্ষেপেও অনেক কিছু হয়।'
+  }
+};
+
+const GIFT_LINES: Record<CompanionLang, Record<GiftKind, string>> = {
+  en: {
+    crane: 'Folded a tiny paper crane for good luck.',
+    leaf: 'Found this warm golden leaf just for you.',
+    flower: 'Picked a small daisy to brighten your tab.',
+    cookie: 'Saved you the warmest cookie from the desk.'
+  },
+  banglish: {
+    crane: 'Tomar jonno chotto paper crane banalam.',
+    leaf: 'Shundor ekta shonali pata khuje pelam.',
+    flower: 'Mon bhalo korar jonno chotto ekta ful.',
+    cookie: 'Tomar jonno gorom ekta cookie rekhechi.'
+  },
+  bn: {
+    crane: 'তোমার শুভকামনায় একটি কাগজের সারস বানালাম।',
+    leaf: 'তোমার জন্য সুন্দর একটি সোনালি পাতা এনেছি।',
+    flower: 'তোমার মন ভালো করতে ছোট্ট একটি ফুল।',
+    cookie: 'তোমার জন্য গরম একটি কুকি রেখে দিয়েছি।'
+  }
+};
+
+export function getFeelingLine(feeling: UserFeeling, lang: CompanionLang = 'en'): string {
+  return (FEELING_LINES[lang] ?? FEELING_LINES.en)[feeling];
+}
+
+export function getGiftLine(kind: GiftKind, lang: CompanionLang = 'en'): string {
+  return (GIFT_LINES[lang] ?? GIFT_LINES.en)[kind];
+}
+
+export function pickRandomGift(): GiftKind {
+  const list: GiftKind[] = ['crane', 'leaf', 'flower', 'cookie'];
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+export function buildWhiskerLetter(
+  habit: HabitData,
+  stats: DailyStats,
+  catName = '',
+  lang: CompanionLang = 'en'
+): string {
+  const name = catName.trim() || 'Your cat';
+  const days = Math.max(1, habit.streakDays);
+  if (lang === 'bn') {
+    return `${name} এর পক্ষ থেকে: তোমার ধারা ${days} দিন, এই সপ্তাহে ${habit.careActionsWeek} বার যত্ন নিয়েছ, মোট ${habit.breathsTaken} বার শান্ত হয়ে শ্বাস নিয়েছ, ${habit.smallWins.length} টি ছোট জয় জমা রেখেছ, ${habit.giftsReceived} টি উপহার পেয়েছ এবং আজ ${stats.focusMinutes} মিনিট ফোকাস করেছ। তুমি খুব সুন্দর করছ।`;
+  }
+  if (lang === 'banglish') {
+    return `${name} bolche: ${days} diner streak, ei shoptaye ${habit.careActionsWeek} bar care nile, mot ${habit.breathsTaken} bar shanto hoye shash nile, ${habit.smallWins.length} ta choto win save korle, ${habit.giftsReceived} ta gift pele ar aj ${stats.focusMinutes}m focus korle. Darun korcho!`;
+  }
+  return `Dear friend, from ${name}: ${days}-day streak, ${habit.careActionsWeek} moments of care this week, ${habit.breathsTaken} calm ${habit.breathsTaken === 1 ? 'breath' : 'breaths'} total, ${habit.smallWins.length} saved ${habit.smallWins.length === 1 ? 'win' : 'wins'}, ${habit.giftsReceived} little ${habit.giftsReceived === 1 ? 'gift' : 'gifts'} received, and ${stats.focusMinutes}m focused today. Thank you for showing up.`;
 }
 
 export function getCelebrateLine(lang: CompanionLang = 'en'): string {

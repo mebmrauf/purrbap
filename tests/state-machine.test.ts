@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addSmallWin,
   advanceSessionPhase,
   applyDailyCheckIn,
   awardHangoutInteraction,
@@ -9,8 +10,12 @@ import {
   grantExcusePass,
   pauseFocusSession,
   recordBapStats,
+  recordCalmBreath,
+  recordGiftReceived,
   recordStrikeAndCheckLock,
   resumeFocusSession,
+  setActiveToy,
+  setUserFeeling,
   startFocusSession,
   stopFocusSession
 } from '../src/background/state-machine';
@@ -174,6 +179,26 @@ describe('PurrBap session state machine', () => {
     expect(snack.habit.treats).toBe(0);
     expect(snack.habit.bondXp).toBe(18);
     expect(snack.habit.lastCaredAt).toBe(6000);
+  });
+
+  it('stores small wins, calm breaths, gifts, feelings, and toy preferences', () => {
+    let habit = createDefaultHabit();
+    habit = addSmallWin(habit, 'Finished recursion practice');
+    habit = addSmallWin(habit, 'finished recursion practice');
+    expect(habit.smallWins).toHaveLength(1);
+    expect(habit.smallWins[0]).toBe('Finished recursion practice');
+
+    habit = recordCalmBreath(habit, 1000);
+    expect(habit.breathsTaken).toBe(1);
+
+    habit = recordGiftReceived(habit);
+    expect(habit.giftsReceived).toBe(1);
+
+    habit = setUserFeeling(habit, 'stressed', 2000);
+    expect(habit.lastFeeling).toBe('stressed');
+
+    habit = setActiveToy(habit, 'butterfly');
+    expect(habit.activeToy).toBe('butterfly');
   });
 
   it('defaults showWhenIdle, wellnessNudgesEnabled, and typingSound in v0.2.0', () => {

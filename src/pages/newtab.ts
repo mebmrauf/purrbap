@@ -1,16 +1,13 @@
 import { playKeyTap, playPurr, unlockAudio } from '../content/sound';
 import { buildCatSvg } from '../shared/cat-profiles';
 import { getDayGreeting, pickCompanionLine } from '../shared/companion';
+import { SEARCH_ENGINE_URLS } from '../shared/constants';
 import { computeGaze } from '../shared/eye-geometry';
-import type { CompanionLang, PurrBapSnapshot, RuntimeRequest, TypingSoundStyle } from '../shared/types';
+import { formatClock } from '../shared/format';
+import type { CompanionLang, PurrBapSnapshot, RuntimeRequest, SearchEngine, TypingSoundStyle } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
-}
-
-function formatClock(ms: number): string {
-  const sec = Math.max(0, Math.ceil(ms / 1000));
-  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 }
 
 const catStage = document.getElementById('nt-cat-stage')!;
@@ -27,6 +24,7 @@ const openSettingsBtn = document.getElementById('nt-open-settings')!;
 
 let soundEnabled = true;
 let typingSound: TypingSoundStyle = 'thock';
+let searchEngine: SearchEngine = 'duckduckgo';
 let catName = '';
 let companionLang: CompanionLang = 'en';
 let typingTimer: number | null = null;
@@ -50,12 +48,23 @@ function updateClock(): void {
 }
 
 async function load(): Promise<void> {
-  snapshot = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
+  try {
+    snapshot = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
+  } catch {
+    goalEl.textContent = 'Could not load companion state. Reload the tab to retry.';
+    return;
+  }
+  if (!snapshot) return;
   const { session, settings, stats, habit } = snapshot;
   soundEnabled = settings.soundEnabled;
   typingSound = settings.typingSound;
+  searchEngine = settings.searchEngine ?? 'duckduckgo';
   catName = settings.catName;
   companionLang = settings.companionLang;
+
+  catWrap.setAttribute('role', 'button');
+  catWrap.setAttribute('tabindex', '0');
+  catWrap.setAttribute('aria-label', `${catName || 'PurrBap'} companion cat. Press Enter for cheer.`);
 
   catWrap.innerHTML = buildCatSvg(settings.catBreed, settings.catPersona, {
     width: 220,
@@ -193,9 +202,9 @@ const handleMove = (e: MouseEvent) => {
 window.addEventListener('mousemove', handleMove, { passive: true });
 document.addEventListener('pointermove', handleMove, { passive: true });
 
-window.addEventListener('pointerdown', unlockAudio, { passive: true, once: true });
+window.addEventListener('pointerdown', () => unlockAudio(soundEnabled), { passive: true, once: true });
 window.addEventListener('keydown', (e) => {
-  unlockAudio();
+  if (soundEnabled) unlockAudio(true);
   catWrap.dataset.typing = 'true';
   playKeyTap(soundEnabled, typingSound);
   const jitter = Math.round((Math.random() - 0.5) * 34);
@@ -212,6 +221,12 @@ window.addEventListener('keydown', (e) => {
 
 catWrap.addEventListener('click', () => {
   showToast(pickCompanionLine('cheers', companionLang, catName));
+});
+catWrap.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    showToast(pickCompanionLine('cheers', companionLang, catName));
+  }
 });
 
 function scheduleBlink(): void {
@@ -236,7 +251,8 @@ searchForm.addEventListener('submit', (e) => {
   } else if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(q) && !q.includes(' ')) {
     window.location.href = `https://${q}`;
   } else {
-    window.location.href = `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+    const base = SEARCH_ENGINE_URLS[searchEngine]?.url ?? SEARCH_ENGINE_URLS.duckduckgo.url;
+    window.location.href = `${base}${encodeURIComponent(q)}`;
   }
 });
 

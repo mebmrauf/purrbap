@@ -1,4 +1,11 @@
-import type { CatAccessory, DailyStats, HabitData, SessionState, Settings } from './types';
+import type { CatAccessory, DailyStats, HabitData, SearchEngine, SessionState, Settings } from './types';
+
+export const SEARCH_ENGINE_URLS: Record<SearchEngine, { label: string; url: string }> = {
+  duckduckgo: { label: 'DuckDuckGo (privacy-first)', url: 'https://duckduckgo.com/?q=' },
+  brave: { label: 'Brave Search', url: 'https://search.brave.com/search?q=' },
+  bing: { label: 'Bing', url: 'https://www.bing.com/search?q=' },
+  google: { label: 'Google', url: 'https://www.google.com/search?q=' }
+};
 
 export const ALARM_SESSION_END = 'purrbap_session_end';
 export const ALARM_EXCUSE_PREFIX = 'purrbap_excuse_';
@@ -185,7 +192,7 @@ export const DISTRACTION_KEYWORDS = [
   'web series',
   'music video',
   'official video',
-  'ost'
+  'soundtrack'
 ];
 
 export const STOPWORDS = new Set([
@@ -203,6 +210,14 @@ export function todayKey(now = new Date()): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+export function weekStartKey(now = new Date()): string {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const day = d.getDay(); // 0=Sun..6=Sat
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diffToMonday);
+  return todayKey(d);
 }
 
 export function createDefaultSession(): SessionState {
@@ -234,6 +249,8 @@ export function createDefaultSettings(): Settings {
     typingSound: 'thock',
     showWhenIdle: true,
     wellnessNudgesEnabled: true,
+    partnerCatEnabled: true,
+    roamingEnabled: true,
     catMinimized: false,
     catBreed: 'calico',
     catPersona: 'female',
@@ -246,6 +263,7 @@ export function createDefaultSettings(): Settings {
     autoPauseOnBlur: true,
     soundscape: 'off',
     soundscapeVolume: 0.35,
+    searchEngine: 'duckduckgo',
     customAllowHosts: [],
     customBlockHosts: [],
     defaultDurationMinutes: 50,
@@ -289,7 +307,13 @@ export function createDefaultHabit(): HabitData {
     streakDays: 0,
     lastCheckInDate: '',
     hangoutTreatsDate: todayKey(),
-    hangoutTreatsToday: 0
+    hangoutTreatsToday: 0,
+    smallWins: [],
+    breathsTaken: 0,
+    giftsReceived: 0,
+    careActionsWeek: 0,
+    careWeekStart: weekStartKey(),
+    activeToy: 'yarn'
   };
 }
 

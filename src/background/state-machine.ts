@@ -1,6 +1,7 @@
-import { HANGOUT_DAILY_TREAT_CAP, CHECKIN_TREAT_BONUS, STRICTNESS_CONFIG, todayKey } from '../shared/constants';
-import { normalizeHost } from '../shared/hash';
-import type { DailyStats, HabitData, ParkedTab, SessionState, Settings, StrictnessLevel } from '../shared/types';
+import { CHECKIN_TREAT_BONUS, HANGOUT_DAILY_TREAT_CAP, STRICTNESS_CONFIG, todayKey, weekStartKey } from '../shared/constants';
+import { clampInt, isSafeHttpUrl, phraseWordsMatch } from '../shared/format';
+import { hostMatches, normalizeHost } from '../shared/hash';
+import type { DailyStats, HabitData, ParkedTab, SessionState, Settings, StrictnessLevel, ToyType, UserFeeling } from '../shared/types';
 
 export interface EarlyExitPolicy {
   requireConfirm: boolean;
@@ -34,13 +35,7 @@ export function getEarlyExitPolicy(
 }
 
 export function earlyExitPhraseMatches(typed: string, expected: string): boolean {
-  const cleanTyped = typed.trim().toLowerCase();
-  const cleanExpected = expected.trim().toLowerCase();
-  if (!cleanExpected) return true;
-  if (cleanTyped === cleanExpected) return true;
-  const words = cleanExpected.split(/\s+/).filter((w) => w.length >= 3);
-  if (words.length === 0) return cleanTyped === cleanExpected;
-  return words.filter((w) => cleanTyped.includes(w)).length / words.length >= 0.7;
+  return phraseWordsMatch(typed, expected, false);
 }
 
 export function startFocusSession(
@@ -50,12 +45,12 @@ export function startFocusSession(
   breakMinutes: number,
   now = Date.now()
 ): SessionState {
-  const safeDuration = Math.max(1, Math.min(180, Math.round(durationMinutes)));
-  const safeBreak = Math.max(1, Math.min(60, Math.round(breakMinutes)));
+  const safeDuration = clampInt(durationMinutes, 1, 180, 50);
+  const safeBreak = clampInt(breakMinutes, 1, 60, 10);
   return {
     ...session,
     phase: 'studying',
-    goal: goal.trim(),
+    goal: goal.trim().slice(0, 100),
     durationMinutes: safeDuration,
     breakMinutes: safeBreak,
     endsAt: now + safeDuration * 60 * 1000,
@@ -101,13 +96,16 @@ export function stopFocusSession(session: SessionState): SessionState {
     phase: 'idle',
     endsAt: null,
     pausedRemainingMs: null,
+    lastStudyTabId: null,
+    lastStudyUrl: null,
     strikesByHost: {},
     lockedHosts: [],
     excusePasses: {},
     lastBounceByHost: {},
     pendingStareTabId: null,
     pendingStareReason: null,
-    recentChain: []
+    recentChain: [],
+    autoPausedByBlur: false
   };
 }
 
@@ -130,7 +128,12 @@ export function advanceSessionPhase(
         pausedRemainingMs: null,
         strikesByHost: {},
         lockedHosts: [],
-        excusePasses: {}
+        excusePasses: {},
+        lastBounceByHost: {},
+        pendingStareTabId: null,
+        pendingStareReason: null,
+        recentChain: [],
+        autoPausedByBlur: false
       },
       stats: updatedStats
     };
@@ -143,7 +146,7 @@ export function advanceSessionPhase(
 }
 
 // Mixed platforms contain both educational content and distractions, so never full-domain lock them
-const MIXED_PLATFORMS = new Set(['youtube.com', 'youtu.be', 'reddit.com']);
+const MIXED_PLATFORMS = ['youtube.com', 'youtu.be', 'reddit.com'];
 
 export function recordStrikeAndCheckLock(
   session: SessionState,
@@ -154,7 +157,7 @@ export function recordStrikeAndCheckLock(
   const host = normalizeHost(hostname);
   const config = STRICTNESS_CONFIG[settings.strictness];
   const strike = (session.strikesByHost[host] ?? 0) + 1;
-  const isMixed = MIXED_PLATFORMS.has(host);
+  const isMixed = MIXED_PLATFORMS.some((platform) => hostMatches(host, platform));
   const shouldLock = !isMixed && strike >= config.lockStrikeThreshold;
   const lockedHosts =
     shouldLock && !session.lockedHosts.includes(host)
@@ -229,7 +232,7 @@ export function addParkedTab(
   entry: { url: string; title: string; hostname: string; reason: string },
   now = Date.now()
 ): HabitData {
-  if (!entry.url || !/^https?:\/\//i.test(entry.url)) return habit;
+  if (!isSafeHttpUrl(entry.url)) return habit;
   const deduped = habit.parkedTabs.filter((t) => t.url !== entry.url);
   const tab: ParkedTab = {
     id: `${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -253,7 +256,15 @@ export function awardTreats(habit: HabitData, amount: number): HabitData {
 }
 
 function yesterdayKey(now = Date.now()): string {
-  return todayKey(new Date(now - 24 * 60 * 60 * 1000));
+  const d = new Date(now);
+  d.setDate(d.getDate() - 1);
+  return todayKey(d);
+}
+
+function withWeeklyCareBump(habit: HabitData, now = Date.now()): { careActionsWeek: number; careWeekStart: string } {
+  const wk = weekStartKey(new Date(now));
+  const base = habit.careWeekStart === wk ? habit.careActionsWeek : 0;
+  return { careActionsWeek: base + 1, careWeekStart: wk };
 }
 
 export function applyDailyCheckIn(
@@ -294,7 +305,8 @@ export function awardHangoutInteraction(
       bondXp: habit.bondXp + 2,
       hangoutTreatsDate: today,
       hangoutTreatsToday: usedToday + (earnedTreat ? 1 : 0),
-      lastCaredAt: now
+      lastCaredAt: now,
+      ...withWeeklyCareBump(habit, now)
     }
   };
 }
@@ -310,7 +322,65 @@ export function feedCatSnack(
       ...habit,
       treats: gourmet ? habit.treats - 1 : habit.treats,
       bondXp: habit.bondXp + (gourmet ? 6 : 2),
-      lastCaredAt: now
+      lastCaredAt: now,
+      ...withWeeklyCareBump(habit, now)
     }
+  };
+}
+
+export function recordBoop(habit: HabitData, now = Date.now()): HabitData {
+  return {
+    ...habit,
+    bondXp: habit.bondXp + 1,
+    lastCaredAt: now,
+    ...withWeeklyCareBump(habit, now)
+  };
+}
+
+export function addSmallWin(habit: HabitData, rawText: string, now = Date.now()): HabitData {
+  const clean = rawText.trim().slice(0, 120);
+  if (!clean) return habit;
+  if (habit.smallWins.some((w) => w.toLowerCase() === clean.toLowerCase())) {
+    return habit;
+  }
+  return {
+    ...habit,
+    smallWins: [clean, ...habit.smallWins].slice(0, 30),
+    bondXp: habit.bondXp + 2,
+    lastCaredAt: now,
+    ...withWeeklyCareBump(habit, now)
+  };
+}
+
+export function recordCalmBreath(habit: HabitData, now = Date.now()): HabitData {
+  return {
+    ...habit,
+    breathsTaken: habit.breathsTaken + 1,
+    bondXp: habit.bondXp + 3,
+    lastCaredAt: now,
+    ...withWeeklyCareBump(habit, now)
+  };
+}
+
+export function recordGiftReceived(habit: HabitData): HabitData {
+  return {
+    ...habit,
+    giftsReceived: habit.giftsReceived + 1,
+    bondXp: habit.bondXp + 1
+  };
+}
+
+export function setUserFeeling(habit: HabitData, feeling: UserFeeling, now = Date.now()): HabitData {
+  return {
+    ...habit,
+    lastFeeling: feeling,
+    lastCaredAt: now
+  };
+}
+
+export function setActiveToy(habit: HabitData, toy: ToyType): HabitData {
+  return {
+    ...habit,
+    activeToy: toy
   };
 }

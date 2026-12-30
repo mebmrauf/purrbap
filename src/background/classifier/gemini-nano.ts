@@ -23,7 +23,7 @@ export async function isGeminiNanoAvailable(): Promise<boolean> {
   try {
     if (typeof factory.availability === 'function') {
       const status = await factory.availability();
-      return status === 'available' || status === 'readily' || status === 'after-download';
+      return status === 'available' || status === 'readily';
     }
     if (typeof factory.capabilities === 'function') {
       const caps = await factory.capabilities();
@@ -33,6 +33,20 @@ export async function isGeminiNanoAvailable(): Promise<boolean> {
     return false;
   }
   return false;
+}
+
+async function promptWithTimeout(session: ChromeLanguageModelSession, prompt: string, ms = 1800): Promise<string> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    return await Promise.race([
+      session.prompt(prompt),
+      new Promise<string>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('timeout')), ms);
+      })
+    ]);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
 }
 
 function extractJsonObject(raw: string): Record<string, unknown> | null {
@@ -60,15 +74,12 @@ export async function classifyWithGeminiNano(
         'You classify webpages for a student focus extension. Reply ONLY with compact JSON: {"allow": boolean, "reason": "short phrase under 10 words"}.'
     });
     const prompt = `Study goal: "${goal || 'general studying'}"\nPage: "${summary.slice(0, 400)}"\nShould this page be allowed?`;
-    const raw = await Promise.race([
-      session.prompt(prompt),
-      new Promise<string>((_, reject) => setTimeout(() => reject(new Error('timeout')), 1800))
-    ]);
+    const raw = await promptWithTimeout(session, prompt, 1800);
     const parsed = extractJsonObject(raw);
     if (typeof parsed?.allow !== 'boolean') return null;
     return {
       allow: parsed.allow,
-      reason: typeof parsed.reason === 'string' ? parsed.reason.slice(0, 80) : 'Checked by local Gemini Nano'
+      reason: typeof parsed.reason === 'string' ? parsed.reason.slice(0, 80) : 'Checked by built-in browser AI'
     };
   } catch {
     return null;
@@ -93,10 +104,7 @@ export async function judgeExcuseWithGeminiNano(
         'You are a witty but fair study companion cat deciding whether to allow a short distraction pass. Reply ONLY with compact JSON: {"approved": boolean, "minutes": number, "reply": "short phrase under 12 words"}.'
     });
     const prompt = `Goal: "${goal || 'studying'}"\nSite: "${hostname}"\nUser excuse: "${reason.slice(0, 140)}"\nMax minutes: ${maxMinutes}`;
-    const raw = await Promise.race([
-      session.prompt(prompt),
-      new Promise<string>((_, reject) => setTimeout(() => reject(new Error('timeout')), 1800))
-    ]);
+    const raw = await promptWithTimeout(session, prompt, 1800);
     const parsed = extractJsonObject(raw);
     if (typeof parsed?.approved !== 'boolean') return null;
     const mins = typeof parsed.minutes === 'number' ? Math.max(1, Math.min(maxMinutes, Math.round(parsed.minutes))) : maxMinutes;

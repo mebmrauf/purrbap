@@ -15,7 +15,8 @@ function getCtx(): AudioContext | null {
   return audioCtx;
 }
 
-export function unlockAudio(): void {
+export function unlockAudio(enabled = true): void {
+  if (!enabled) return;
   getCtx();
 }
 
@@ -298,4 +299,99 @@ export function playSnackCrunch(enabled: boolean): void {
     gain.connect(ctx.destination);
     src.start(t);
   });
+}
+
+function synthMeowVoice(
+  ctx: AudioContext,
+  startAt: number,
+  variant: 'cute' | 'angry',
+  pitchScale = 1
+): void {
+  const osc = ctx.createOscillator();
+  const formant1 = ctx.createBiquadFilter();
+  const formant2 = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+
+  const dur = variant === 'angry' ? 0.36 : 0.34;
+  osc.type = variant === 'angry' ? 'sawtooth' : 'triangle';
+
+  if (variant === 'angry') {
+    // Dramatic cartoon "mroww!" pitch contour with playful flutter
+    osc.frequency.setValueAtTime(430 * pitchScale, startAt);
+    osc.frequency.exponentialRampToValueAtTime(860 * pitchScale, startAt + 0.11);
+    osc.frequency.exponentialRampToValueAtTime(340 * pitchScale, startAt + dur);
+
+    const vib = ctx.createOscillator();
+    const vibGain = ctx.createGain();
+    vib.type = 'sine';
+    vib.frequency.setValueAtTime(28, startAt);
+    vibGain.gain.setValueAtTime(32, startAt);
+    vib.connect(vibGain);
+    vibGain.connect(osc.frequency);
+    vib.start(startAt);
+    vib.stop(startAt + dur + 0.04);
+
+    formant1.type = 'bandpass';
+    formant1.Q.setValueAtTime(4.2, startAt);
+    formant1.frequency.setValueAtTime(920, startAt);
+    formant1.frequency.exponentialRampToValueAtTime(1850, startAt + 0.1);
+    formant1.frequency.exponentialRampToValueAtTime(760, startAt + dur);
+
+    formant2.type = 'bandpass';
+    formant2.Q.setValueAtTime(3.2, startAt);
+    formant2.frequency.setValueAtTime(2200, startAt);
+    formant2.frequency.exponentialRampToValueAtTime(1350, startAt + dur);
+
+    gain.gain.setValueAtTime(0.001, startAt);
+    gain.gain.linearRampToValueAtTime(0.085, startAt + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, startAt + dur);
+  } else {
+    // Soft affectionate "mew" vowel glide (/i/ -> /a/ -> /u/)
+    osc.frequency.setValueAtTime(520 * pitchScale, startAt);
+    osc.frequency.exponentialRampToValueAtTime(740 * pitchScale, startAt + 0.09);
+    osc.frequency.exponentialRampToValueAtTime(470 * pitchScale, startAt + dur);
+
+    formant1.type = 'bandpass';
+    formant1.Q.setValueAtTime(3.0, startAt);
+    formant1.frequency.setValueAtTime(640, startAt);
+    formant1.frequency.exponentialRampToValueAtTime(1380, startAt + 0.12);
+    formant1.frequency.exponentialRampToValueAtTime(720, startAt + dur);
+
+    formant2.type = 'bandpass';
+    formant2.Q.setValueAtTime(2.6, startAt);
+    formant2.frequency.setValueAtTime(1800, startAt);
+    formant2.frequency.exponentialRampToValueAtTime(1180, startAt + dur);
+
+    gain.gain.setValueAtTime(0.001, startAt);
+    gain.gain.linearRampToValueAtTime(0.11, startAt + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.001, startAt + dur);
+  }
+
+  const mix = ctx.createGain();
+  mix.gain.setValueAtTime(1.0, startAt);
+  osc.connect(formant1);
+  osc.connect(formant2);
+  formant1.connect(mix);
+  formant2.connect(mix);
+  mix.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start(startAt);
+  osc.stop(startAt + dur + 0.05);
+}
+
+export function playMeow(enabled: boolean, variant: 'cute' | 'angry' = 'cute', pitchScale = 1): void {
+  if (!enabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+  synthMeowVoice(ctx, ctx.currentTime, variant, pitchScale);
+}
+
+export function playMeowPair(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  synthMeowVoice(ctx, now, 'cute', 0.96);
+  synthMeowVoice(ctx, now + 0.39, 'cute', 1.12);
 }

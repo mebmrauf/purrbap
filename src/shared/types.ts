@@ -10,6 +10,14 @@ export type SoundscapeType = 'off' | 'rain' | 'brown' | 'breeze' | 'fireplace' |
 
 export type TypingSoundStyle = 'thock' | 'typewriter' | 'marimba' | 'off';
 
+export type SearchEngine = 'duckduckgo' | 'brave' | 'bing' | 'google';
+
+export type UserFeeling = 'good' | 'tired' | 'stressed' | 'low';
+
+export type ToyType = 'yarn' | 'butterfly' | 'feather';
+
+export type GiftKind = 'crane' | 'leaf' | 'flower' | 'cookie';
+
 export type CompanionLang = 'en' | 'banglish' | 'bn';
 
 export type SessionPhase = 'idle' | 'studying' | 'break';
@@ -130,6 +138,8 @@ export interface Settings {
   typingSound: TypingSoundStyle;
   showWhenIdle: boolean;
   wellnessNudgesEnabled: boolean;
+  partnerCatEnabled: boolean;
+  roamingEnabled: boolean;
   catMinimized: boolean;
   catBreed: CatBreed;
   catPersona: CatPersona;
@@ -142,6 +152,7 @@ export interface Settings {
   autoPauseOnBlur: boolean;
   soundscape: SoundscapeType;
   soundscapeVolume: number;
+  searchEngine: SearchEngine;
   customAllowHosts: string[];
   customBlockHosts: string[];
   defaultDurationMinutes: number;
@@ -173,6 +184,13 @@ export interface HabitData {
   hangoutTreatsDate: string;
   hangoutTreatsToday: number;
   lastCaredAt?: number;
+  smallWins: string[];
+  breathsTaken: number;
+  giftsReceived: number;
+  careActionsWeek: number;
+  careWeekStart: string;
+  lastFeeling?: UserFeeling;
+  activeToy: ToyType;
 }
 
 export interface PurrBapSnapshot {
@@ -195,6 +213,8 @@ export interface OverlayPushMessage {
   catName: string;
   companionLang: CompanionLang;
   showWhenIdle: boolean;
+  partnerCatEnabled?: boolean;
+  roamingEnabled?: boolean;
   focusLensEnabled: boolean;
   goal: string;
   endsAt: number | null;
@@ -203,6 +223,8 @@ export interface OverlayPushMessage {
   position: CatPosition;
   soundEnabled: boolean;
   typingSound: TypingSoundStyle;
+  soundscape: SoundscapeType;
+  activeToy?: ToyType;
   warning?: {
     reason: string;
     countdownSeconds: number;
@@ -224,8 +246,9 @@ export interface OverlayPushMessage {
 
 export interface OverlayActionMessage {
   type: 'OVERLAY_ACTION';
-  action: 'pet' | 'yarn' | 'cheer' | 'feed' | 'boop' | 'nap' | 'wellness';
+  action: 'pet' | 'yarn' | 'cheer' | 'feed' | 'boop' | 'nap' | 'wellness' | 'breathe' | 'gift' | 'butterfly' | 'feather' | 'mood-good' | 'mood-tired' | 'mood-stressed' | 'mood-low';
   text?: string;
+  giftKind?: GiftKind;
 }
 
 export type RuntimeRequest =
@@ -247,7 +270,13 @@ export type RuntimeRequest =
   | { type: 'PLAY_YARN' }
   | { type: 'FEED_CAT' }
   | { type: 'BOOP_CAT' }
-  | { type: 'TRIGGER_OVERLAY_ACTION'; action: 'pet' | 'yarn' | 'cheer' | 'feed' | 'boop' | 'nap' }
+  | { type: 'ADD_SMALL_WIN'; text: string }
+  | { type: 'DRAW_SMALL_WIN' }
+  | { type: 'LOG_BREATH' }
+  | { type: 'LOG_GIFT' }
+  | { type: 'SET_FEELING'; feeling: UserFeeling }
+  | { type: 'SET_TOY'; toy: ToyType }
+  | { type: 'TRIGGER_OVERLAY_ACTION'; action: OverlayActionMessage['action']; giftKind?: GiftKind }
   | { type: 'SET_SOUNDSCAPE'; soundscape: SoundscapeType; volume: number }
   | { type: 'USER_CLOSE_CURRENT_TAB'; hostname: string; reason: string; url?: string; title?: string }
   | { type: 'WARNING_TIMEOUT'; hostname: string; reason: string; url?: string; title?: string }

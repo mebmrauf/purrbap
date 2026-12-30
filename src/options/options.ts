@@ -1,9 +1,10 @@
 import { playKeyTap } from '../content/sound';
 import { BREED_LIST, CAT_BREEDS, CAT_PERSONAS, PERSONA_LIST, buildCatSvg } from '../shared/cat-profiles';
-import { getBondInfo } from '../shared/companion';
+import { buildWhiskerLetter, getBondInfo } from '../shared/companion';
 import { ACCESSORY_COSTS } from '../shared/constants';
+import { escapeHtml } from '../shared/format';
 import { normalizeHost } from '../shared/hash';
-import type { CatAccessory, CatBreed, CatPersona, CompanionLang, HabitData, PurrBapSnapshot, RuntimeRequest, Settings, SoundscapeType, TypingSoundStyle } from '../shared/types';
+import type { CatAccessory, CatBreed, CatPersona, CompanionLang, HabitData, PurrBapSnapshot, RuntimeRequest, SearchEngine, Settings, SoundscapeType, TypingSoundStyle } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
@@ -16,6 +17,7 @@ const blockHosts = document.getElementById('block-hosts') as HTMLTextAreaElement
 const defaultDuration = document.getElementById('default-duration') as HTMLInputElement;
 const defaultBreak = document.getElementById('default-break') as HTMLInputElement;
 const excuseMinutes = document.getElementById('excuse-minutes') as HTMLInputElement;
+const searchEngineSelect = document.getElementById('search-engine-select') as HTMLSelectElement;
 const soundEnabled = document.getElementById('sound-enabled') as HTMLInputElement;
 const typingSoundSelect = document.getElementById('typing-sound-select') as HTMLSelectElement;
 const previewTypingBtn = document.getElementById('preview-typing-btn')!;
@@ -24,6 +26,8 @@ const soundscapeVol = document.getElementById('soundscape-vol') as HTMLInputElem
 const respectPinned = document.getElementById('respect-pinned') as HTMLInputElement;
 const showIdle = document.getElementById('show-idle') as HTMLInputElement;
 const wellnessNudges = document.getElementById('wellness-nudges') as HTMLInputElement;
+const partnerCat = document.getElementById('partner-cat') as HTMLInputElement;
+const roamingCat = document.getElementById('roaming-cat') as HTMLInputElement;
 const autoPauseBlur = document.getElementById('auto-pause-blur') as HTMLInputElement;
 const catNameInput = document.getElementById('cat-name-input') as HTMLInputElement;
 const companionLangSelect = document.getElementById('companion-lang-select') as HTMLSelectElement;
@@ -55,6 +59,8 @@ const geminiNanoToggle = document.getElementById('gemini-nano-toggle') as HTMLIn
 const focusLensToggle = document.getElementById('focus-lens-toggle') as HTMLInputElement;
 const driftHeatmap = document.getElementById('drift-heatmap')!;
 const heatmapInsight = document.getElementById('heatmap-insight')!;
+const whiskerLetterText = document.getElementById('whisker-letter-text')!;
+const askGiftBtn = document.getElementById('ask-gift-btn')!;
 const openFocusTabBtn = document.getElementById('open-focus-tab-btn')!;
 const copyFocusTabBtn = document.getElementById('copy-focus-tab-btn')!;
 const focusTabMsg = document.getElementById('focus-tab-msg')!;
@@ -135,12 +141,17 @@ function renderHeatmap(habit: HabitData): void {
     heatmapInsight.textContent = `Peak distraction window: ${DAY_LABELS[peakDay]} around ${hourStr} (${maxVal} drifts).`;
   }
 
-  driftHeatmap.innerHTML = DAY_LABELS.map((label, d) => {
+  const headerRow = `<div class="heatmap-row" aria-hidden="true"><span class="heatmap-lbl"></span>${Array.from(
+    { length: 24 },
+    (_, h) => `<span class="heatmap-hour">${h % 3 === 0 ? String(h).padStart(2, '0') : ''}</span>`
+  ).join('')}</div>`;
+  driftHeatmap.innerHTML = headerRow + DAY_LABELS.map((label, d) => {
     const cells = Array.from({ length: 24 }, (_, h) => {
-      const v = habit.hourlyDrifts[d]?.[h] ?? 0;
+      const v = Number(habit.hourlyDrifts[d]?.[h] ?? 0) || 0;
       const ratio = maxVal > 0 ? v / maxVal : 0;
       const lvl = v === 0 ? '' : ratio > 0.75 ? ' l4' : ratio > 0.5 ? ' l3' : ratio > 0.25 ? ' l2' : ' l1';
-      return `<div class="heat-cell${lvl}" title="${label} ${String(h).padStart(2, '0')}:00 - ${v} drifts"></div>`;
+      const tip = `${label} ${String(h).padStart(2, '0')}:00 - ${v} drifts`;
+      return `<div class="heat-cell${lvl}" role="img" aria-label="${escapeHtml(tip)}" title="${escapeHtml(tip)}"></div>`;
     }).join('');
     return `<div class="heatmap-row"><span class="heatmap-lbl">${label}</span>${cells}</div>`;
   }).join('');
@@ -326,14 +337,6 @@ function renderAi(settings: Settings): void {
   }
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 function renderStats(snap: PurrBapSnapshot): void {
   const entries = Object.entries(snap.stats.bapsByHost).sort((a, b) => b[1] - a[1]);
   if (entries.length === 0) {
@@ -341,12 +344,18 @@ function renderStats(snap: PurrBapSnapshot): void {
     return;
   }
   topHosts.innerHTML = `<div class="host-list">${entries
-    .map(([host, count]) => `<div class="host-item"><span>${escapeHtml(host)}</span><strong>${count}</strong></div>`)
+    .map(([host, count]) => `<div class="host-item"><span>${escapeHtml(host)}</span><strong>${Number(count) || 0}</strong></div>`)
     .join('')}</div>`;
 }
 
 async function loadAll(): Promise<void> {
-  const snap = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
+  let snap: PurrBapSnapshot;
+  try {
+    snap = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
+  } catch {
+    flashSaved('Could not load settings. Reload this page to retry.', true);
+    return;
+  }
   currentSettings = snap.settings;
   currentHabit = snap.habit;
   allowHosts.value = snap.settings.customAllowHosts.join('\n');
@@ -354,6 +363,7 @@ async function loadAll(): Promise<void> {
   defaultDuration.value = String(snap.settings.defaultDurationMinutes);
   defaultBreak.value = String(snap.settings.defaultBreakMinutes);
   excuseMinutes.value = String(snap.settings.excusePassMinutes);
+  searchEngineSelect.value = snap.settings.searchEngine ?? 'duckduckgo';
   soundEnabled.checked = snap.settings.soundEnabled;
   typingSoundSelect.value = snap.settings.typingSound;
   soundscapeSelect.value = snap.settings.soundscape;
@@ -361,19 +371,27 @@ async function loadAll(): Promise<void> {
   respectPinned.checked = snap.settings.respectPinnedTabs;
   showIdle.checked = snap.settings.showWhenIdle;
   wellnessNudges.checked = snap.settings.wellnessNudgesEnabled;
+  partnerCat.checked = snap.settings.partnerCatEnabled;
+  roamingCat.checked = snap.settings.roamingEnabled;
   autoPauseBlur.checked = snap.settings.autoPauseOnBlur;
   catNameInput.value = snap.settings.catName;
   companionLangSelect.value = snap.settings.companionLang;
   geminiNanoToggle.checked = snap.settings.geminiNanoEnabled;
   focusLensToggle.checked = snap.settings.focusLensEnabled;
   nanoStatusText.textContent = snap.geminiNanoAvailable
-    ? 'Built-in browser AI (Gemini Nano) is available on this device.'
-    : 'Gemini Nano is not available on this browser or device. Using fast local heuristics and optional fallback model.';
+    ? 'Built-in browser AI is available on this device.'
+    : 'Built-in browser AI is not available on this browser or device. Using fast local heuristics and optional fallback model.';
   renderCatStudio(snap.settings);
   renderWardrobe(snap.settings, snap.habit);
   renderAi(snap.settings);
   renderStats(snap);
   renderHeatmap(snap.habit);
+  whiskerLetterText.textContent = buildWhiskerLetter(
+    snap.habit,
+    snap.stats,
+    snap.settings.catName,
+    snap.settings.companionLang
+  );
 }
 
 function collectFormPatch(): Partial<Settings> {
@@ -406,11 +424,14 @@ function collectFormPatch(): Partial<Settings> {
     defaultDurationMinutes: duration,
     defaultBreakMinutes: brk,
     excusePassMinutes: excuse,
+    searchEngine: (searchEngineSelect.value as SearchEngine) || 'duckduckgo',
     soundEnabled: soundEnabled.checked,
     typingSound: (typingSoundSelect.value as TypingSoundStyle) || 'thock',
     respectPinnedTabs: respectPinned.checked,
     showWhenIdle: showIdle.checked,
     wellnessNudgesEnabled: wellnessNudges.checked,
+    partnerCatEnabled: partnerCat.checked,
+    roamingEnabled: roamingCat.checked,
     autoPauseOnBlur: autoPauseBlur.checked,
     catName: catNameInput.value.trim().slice(0, 24),
     companionLang: (companionLangSelect.value as CompanionLang) || 'en',
@@ -442,6 +463,9 @@ catNameInput.addEventListener('change', () => {
 });
 companionLangSelect.addEventListener('change', () => {
   void patchSettings({ companionLang: (companionLangSelect.value as CompanionLang) || 'en' }, 'Language updated');
+});
+searchEngineSelect.addEventListener('change', () => {
+  void patchSettings({ searchEngine: (searchEngineSelect.value as SearchEngine) || 'duckduckgo' }, 'Search engine updated');
 });
 geminiNanoToggle.addEventListener('change', () => {
   void patchSettings({ geminiNanoEnabled: geminiNanoToggle.checked }, 'Built-in AI setting saved');
@@ -498,6 +522,12 @@ showIdle.addEventListener('change', () => {
 });
 wellnessNudges.addEventListener('change', () => {
   void patchSettings({ wellnessNudgesEnabled: wellnessNudges.checked }, 'Wellness reminders updated');
+});
+partnerCat.addEventListener('change', () => {
+  void patchSettings({ partnerCatEnabled: partnerCat.checked }, 'Partner cat updated');
+});
+roamingCat.addEventListener('change', () => {
+  void patchSettings({ roamingEnabled: roamingCat.checked }, 'Roaming motion updated');
 });
 autoPauseBlur.addEventListener('change', () => {
   void patchSettings({ autoPauseOnBlur: autoPauseBlur.checked }, 'Auto-pause updated');
@@ -604,6 +634,12 @@ testAiBtn.addEventListener('click', async () => {
   const r = res.result;
   const verdict = r.margin >= 0.04 ? 'Study match' : 'Off-task';
   testResult.textContent = `${verdict} (study ${r.studySimilarity.toFixed(2)}, noise ${r.distractionSimilarity.toFixed(2)}, ${r.latencyMs} ms)`;
+});
+
+askGiftBtn.addEventListener('click', async () => {
+  const res = await send<{ ok: boolean; text?: string }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'gift' });
+  if (res?.text) flashSaved(res.text);
+  await loadAll();
 });
 
 openFocusTabBtn.addEventListener('click', () => {
