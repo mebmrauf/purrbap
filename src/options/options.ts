@@ -346,7 +346,7 @@ async function loadAll(): Promise<void> {
   geminiNanoToggle.checked = snap.settings.geminiNanoEnabled;
   focusLensToggle.checked = snap.settings.focusLensEnabled;
   nanoStatusText.textContent = snap.geminiNanoAvailable
-    ? 'Chrome built-in AI (Gemini Nano) is available on this device.'
+    ? 'Built-in browser AI (Gemini Nano) is available on this device.'
     : 'Gemini Nano is not available on this browser or device. Using fast local heuristics and optional fallback model.';
   renderCatStudio(snap.settings);
   renderWardrobe(snap.settings, snap.habit);
