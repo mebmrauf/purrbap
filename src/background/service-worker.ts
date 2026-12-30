@@ -6,7 +6,7 @@ import {
   STRICTNESS_CONFIG,
   createDefaultStats
 } from '../shared/constants';
-import { suggestGoalFromTab } from '../shared/goal-suggester';
+import { isLikelyDistractionTab, suggestGoalFromTab } from '../shared/goal-suggester';
 import { hostMatches, normalizeHost } from '../shared/hash';
 import {
   loadHabit,
@@ -442,8 +442,12 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
           rawMessage.durationMinutes,
           rawMessage.breakMinutes
         );
-        if (activeTab?.id !== undefined) {
+        if (activeTab?.id !== undefined && !isLikelyDistractionTab(activeTab.url, activeTab.title)) {
           next.lastStudyTabId = activeTab.id;
+          next.lastStudyUrl = activeTab.url ?? null;
+        } else {
+          next.lastStudyTabId = null;
+          next.lastStudyUrl = null;
         }
         await saveSession(next);
         clearSemanticCache();

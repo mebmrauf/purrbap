@@ -4,7 +4,7 @@ import { evaluateExcuseLocally } from '../src/background/classifier/excuse-score
 import { addParkedTab, awardTreats, recordHabitDrift } from '../src/background/state-machine';
 import { buildCatSvg } from '../src/shared/cat-profiles';
 import { createDefaultHabit } from '../src/shared/constants';
-import { suggestGoalFromTab } from '../src/shared/goal-suggester';
+import { isLikelyDistractionTab, suggestGoalFromTab } from '../src/shared/goal-suggester';
 import type { PageMeta } from '../src/shared/types';
 
 function meta(url: string, hostname: string, title: string): PageMeta {
@@ -49,6 +49,15 @@ describe('PurrBap smart upgrades', () => {
     expect(suggestGoalFromTab('Mitosis Lecture - YouTube', 'https://youtube.com/watch?v=1')).toBe('Mitosis Lecture');
     expect(suggestGoalFromTab('', 'file:///Users/me/BIO120_Lecture_4-Cells.pdf')).toBe('BIO120 Lecture 4 Cells');
     expect(suggestGoalFromTab('Instagram', 'https://instagram.com/')).toBe('');
+    expect(suggestGoalFromTab('Funny Clips - Instagram', 'https://instagram.com/reels/abc')).toBe('');
+    expect(suggestGoalFromTab('Parwarish Episode 1 - YouTube', 'https://youtube.com/watch?v=2')).toBe('');
+    expect(suggestGoalFromTab('Quick Short - YouTube', 'https://youtube.com/shorts/xyz')).toBe('');
+    expect(suggestGoalFromTab('YouTube Results', 'https://youtube.com/results?search_query=cat')).toBe('');
+    expect(suggestGoalFromTab('React Hooks Guide', 'https://reddit.com/r/reactjs/comments/123')).toBe('React Hooks Guide');
+    expect(suggestGoalFromTab('Best meme of 2026', 'https://reddit.com/r/memes/comments/123')).toBe('');
+    expect(isLikelyDistractionTab('https://instagram.com/reels/1', 'Reels')).toBe(true);
+    expect(isLikelyDistractionTab('https://youtube.com/watch?v=1', 'MIT Calculus Lecture')).toBe(false);
+    expect(isLikelyDistractionTab('file:///Users/me/notes.pdf', 'notes.pdf')).toBe(false);
   });
 
   it('parks tabs for break, logs heatmap drifts, and awards treats', () => {
