@@ -19,6 +19,7 @@ const excuseMinutes = document.getElementById('excuse-minutes') as HTMLInputElem
 const soundEnabled = document.getElementById('sound-enabled') as HTMLInputElement;
 const respectPinned = document.getElementById('respect-pinned') as HTMLInputElement;
 const showIdle = document.getElementById('show-idle') as HTMLInputElement;
+const wellnessNudges = document.getElementById('wellness-nudges') as HTMLInputElement;
 const autoPauseBlur = document.getElementById('auto-pause-blur') as HTMLInputElement;
 const catNameInput = document.getElementById('cat-name-input') as HTMLInputElement;
 const companionLangSelect = document.getElementById('companion-lang-select') as HTMLSelectElement;
@@ -340,6 +341,7 @@ async function loadAll(): Promise<void> {
   soundEnabled.checked = snap.settings.soundEnabled;
   respectPinned.checked = snap.settings.respectPinnedTabs;
   showIdle.checked = snap.settings.showWhenIdle;
+  wellnessNudges.checked = snap.settings.wellnessNudgesEnabled;
   autoPauseBlur.checked = snap.settings.autoPauseOnBlur;
   catNameInput.value = snap.settings.catName;
   companionLangSelect.value = snap.settings.companionLang;
@@ -388,6 +390,7 @@ function collectFormPatch(): Partial<Settings> {
     soundEnabled: soundEnabled.checked,
     respectPinnedTabs: respectPinned.checked,
     showWhenIdle: showIdle.checked,
+    wellnessNudgesEnabled: wellnessNudges.checked,
     autoPauseOnBlur: autoPauseBlur.checked,
     catName: catNameInput.value.trim().slice(0, 24),
     companionLang: (companionLangSelect.value as CompanionLang) || 'en',
@@ -429,6 +432,9 @@ respectPinned.addEventListener('change', () => {
 });
 showIdle.addEventListener('change', () => {
   void patchSettings({ showWhenIdle: showIdle.checked }, 'Visibility updated');
+});
+wellnessNudges.addEventListener('change', () => {
+  void patchSettings({ wellnessNudgesEnabled: wellnessNudges.checked }, 'Wellness reminders updated');
 });
 autoPauseBlur.addEventListener('change', () => {
   void patchSettings({ autoPauseOnBlur: autoPauseBlur.checked }, 'Auto-pause updated');

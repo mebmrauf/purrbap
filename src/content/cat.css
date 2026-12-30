@@ -37,17 +37,35 @@
 
 .pb-controls {
   position: absolute;
-  top: 4px;
-  right: 8px;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   gap: 4px;
   opacity: 0;
-  transition: opacity 0.18s ease;
-  z-index: 3;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  z-index: 4;
 }
 
 .pb-stage:hover .pb-controls {
   opacity: 1;
+  transform: translateX(-50%) translateY(-2px);
+}
+
+.pb-icon-btn.pb-hidden {
+  display: none;
+}
+
+.pb-root[data-phase="idle"] .pb-timer-pill {
+  background: rgba(250, 243, 231, 0.96);
+  color: #3b2f28;
+  border-color: rgba(59, 47, 40, 0.35);
+  box-shadow: 0 3px 8px rgba(32, 24, 19, 0.16);
+}
+
+.pb-root[data-phase="idle"] .pb-pill-clock-icon,
+.pb-root[data-phase="idle"] .pb-mini-clock {
+  display: none;
 }
 
 .pb-icon-btn {

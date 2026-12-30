@@ -1,4 +1,5 @@
 import {
+  SETTINGS_VERSION,
   STORAGE_KEYS,
   createDefaultHabit,
   createDefaultSession,
@@ -29,9 +30,15 @@ export async function loadSettings(): Promise<Settings> {
       ? rawSound
       : 'off';
 
-  return {
+  const rawVersion = typeof stored?.settingsVersion === 'number' ? stored.settingsVersion : 1;
+  const needsCompanionMigration = rawVersion < SETTINGS_VERSION;
+
+  const merged: Settings = {
     ...defaults,
     ...(stored ?? {}),
+    settingsVersion: SETTINGS_VERSION,
+    showWhenIdle: needsCompanionMigration ? true : (stored?.showWhenIdle ?? defaults.showWhenIdle),
+    wellnessNudgesEnabled: stored?.wellnessNudgesEnabled ?? defaults.wellnessNudgesEnabled,
     soundscape,
     catPosition: {
       ...defaults.catPosition,
@@ -42,6 +49,12 @@ export async function loadSettings(): Promise<Settings> {
       ...(stored?.semanticAi ?? {})
     }
   };
+
+  if (needsCompanionMigration && stored) {
+    await chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: merged });
+  }
+
+  return merged;
 }
 
 export async function saveSettings(settings: Settings): Promise<void> {
@@ -84,7 +97,11 @@ export async function loadHabit(): Promise<HabitData> {
     unlockedAccessories: Array.isArray(stored?.unlockedAccessories)
       ? Array.from(new Set(['none', ...stored.unlockedAccessories]))
       : defaults.unlockedAccessories,
-    parkedTabs: Array.isArray(stored?.parkedTabs) ? stored.parkedTabs : defaults.parkedTabs
+    parkedTabs: Array.isArray(stored?.parkedTabs) ? stored.parkedTabs : defaults.parkedTabs,
+    streakDays: typeof stored?.streakDays === 'number' ? stored.streakDays : defaults.streakDays,
+    lastCheckInDate: typeof stored?.lastCheckInDate === 'string' ? stored.lastCheckInDate : defaults.lastCheckInDate,
+    hangoutTreatsDate: typeof stored?.hangoutTreatsDate === 'string' ? stored.hangoutTreatsDate : defaults.hangoutTreatsDate,
+    hangoutTreatsToday: typeof stored?.hangoutTreatsToday === 'number' ? stored.hangoutTreatsToday : defaults.hangoutTreatsToday
   };
 }
 

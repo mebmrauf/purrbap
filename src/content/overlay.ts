@@ -21,6 +21,8 @@ export interface OverlayCallbacks {
   onSwatDone: (hostname: string, reason: string, url: string, title: string) => void;
   onStareDone: () => void;
   onPetCat: () => void;
+  onPlayYarn: () => void;
+  onQuickFocus: () => void;
   onSavePosition: (position: CatPosition) => void;
   onSetMinimized: (minimized: boolean) => void;
 }
@@ -42,7 +44,9 @@ export class PurrBapOverlay {
   private bubble: HTMLDivElement | null = null;
   private timerPill: HTMLDivElement | null = null;
   private miniPill: HTMLButtonElement | null = null;
+  private miniLabel: HTMLSpanElement | null = null;
   private miniClock: HTMLSpanElement | null = null;
+  private quickFocusBtn: HTMLButtonElement | null = null;
   private keyPop: HTMLDivElement | null = null;
   private renderedKey = '';
 
@@ -98,18 +102,21 @@ export class PurrBapOverlay {
     stage.className = 'pb-stage';
     stage.innerHTML = `
       <div class="pb-controls">
+        <button class="pb-icon-btn" data-action="pet" title="Pet companion">${ICONS.heart}</button>
+        <button class="pb-icon-btn" data-action="yarn" title="Toss yarn ball">${ICONS.yarn}</button>
+        <button class="pb-icon-btn" data-action="quick-focus" title="Start quick focus">${ICONS.play}</button>
         <button class="pb-icon-btn" data-action="minimize" title="Minimize PurrBap">${ICONS.minimize}</button>
       </div>
       <div class="pb-key-pop" aria-hidden="true"></div>
       <div class="pb-cat-slot">${buildCatSvg('calico', 'female')}</div>
-      <div class="pb-timer-pill">${ICONS.clock}<span class="pb-clock-text">50:00</span></div>
+      <div class="pb-timer-pill"><span class="pb-pill-clock-icon">${ICONS.clock}</span><span class="pb-clock-text">PurrBap</span></div>
     `;
     this.renderedKey = 'calico:female';
 
     const miniPill = document.createElement('button');
     miniPill.className = 'pb-mini-pill pb-hidden';
     miniPill.title = 'Expand PurrBap';
-    miniPill.innerHTML = `${ICONS.expand}<span>PurrBap</span><span class="pb-mini-clock">50:00</span>`;
+    miniPill.innerHTML = `${ICONS.expand}<span class="pb-mini-label">PurrBap</span><span class="pb-mini-clock">50:00</span>`;
 
     root.appendChild(bubble);
     root.appendChild(stage);
@@ -126,8 +133,25 @@ export class PurrBapOverlay {
     this.bubble = bubble;
     this.timerPill = stage.querySelector('.pb-clock-text');
     this.miniPill = miniPill;
+    this.miniLabel = miniPill.querySelector('.pb-mini-label');
     this.miniClock = miniPill.querySelector('.pb-mini-clock');
+    this.quickFocusBtn = stage.querySelector('[data-action="quick-focus"]');
     this.keyPop = stage.querySelector('.pb-key-pop');
+
+    stage.querySelector('[data-action="pet"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.triggerPetReaction();
+    });
+
+    stage.querySelector('[data-action="yarn"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.triggerYarnReaction(true);
+    });
+
+    stage.querySelector('[data-action="quick-focus"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.callbacks.onQuickFocus();
+    });
 
     stage.querySelector('[data-action="minimize"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -229,7 +253,34 @@ export class PurrBapOverlay {
     window.setTimeout(() => layer.remove(), 1300);
   }
 
-  private triggerPetReaction(): void {
+  private triggerYarnReaction(notify = false): void {
+    const yarn = this.catSlot?.querySelector('.pb-yarn-ball');
+    if (yarn) {
+      yarn.classList.remove('pb-rolling');
+      void (yarn as HTMLElement).getBoundingClientRect();
+      yarn.classList.add('pb-rolling');
+    }
+    playYarnPop(Boolean(this.currentState?.soundEnabled));
+    this.showCheer(pickCompanionLine('hangout', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
+    if (notify) this.callbacks.onPlayYarn();
+  }
+
+  triggerExternalAction(action: 'pet' | 'yarn' | 'cheer' | 'wellness', text?: string): void {
+    if (!this.root || this.root.classList.contains('pb-hidden')) return;
+    if (action === 'pet') {
+      this.triggerPetReaction(false);
+    } else if (action === 'yarn') {
+      this.triggerYarnReaction(false);
+    } else if (action === 'cheer') {
+      this.spawnConfetti();
+      this.showCheer(pickCompanionLine('cheers', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
+    } else if (action === 'wellness') {
+      if (this.root.dataset.mood === 'warning' || this.root.dataset.mood === 'swatting' || this.root.dataset.mood === 'napping') return;
+      this.showCheer(text || pickCompanionLine('wellness', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
+    }
+  }
+
+  private triggerPetReaction(notify = true): void {
     const now = Date.now();
     if (now - this.lastPetAt < 1800 || !this.root) return;
     this.lastPetAt = now;
@@ -237,7 +288,7 @@ export class PurrBapOverlay {
     this.root.dataset.mood = 'petted';
     playPurr(Boolean(this.currentState?.soundEnabled));
     this.showCheer(pickCompanionLine('petted', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
-    this.callbacks.onPetCat();
+    if (notify) this.callbacks.onPetCat();
     window.setTimeout(() => {
       if (this.root && this.root.dataset.mood === 'petted') {
         this.root.dataset.mood = prevMood;
@@ -275,10 +326,15 @@ export class PurrBapOverlay {
     }
 
     this.root.classList.remove('pb-hidden');
+    this.root.dataset.phase = msg.phase;
     this.root.dataset.mood = msg.mood;
     this.root.dataset.breed = msg.breed;
     this.root.dataset.persona = msg.persona;
     this.ensureCatVariant(msg.breed, msg.persona, msg.accessory);
+    this.quickFocusBtn?.classList.toggle('pb-hidden', msg.phase !== 'idle');
+    if (this.miniLabel) {
+      this.miniLabel.textContent = msg.catName.trim() || 'PurrBap';
+    }
 
     if (!this.greetedOnce && msg.mood === 'studying') {
       this.greetedOnce = true;
@@ -676,7 +732,7 @@ export class PurrBapOverlay {
     if (hidden) {
       this.stopClockLoop();
       this.stopBlinkLoop();
-    } else if (this.currentState && this.currentState.phase !== 'idle') {
+    } else if (this.currentState && (this.currentState.phase !== 'idle' || this.currentState.showWhenIdle)) {
       this.updateClockDisplay();
       this.startClockLoop();
       this.startBlinkLoop();
@@ -685,6 +741,11 @@ export class PurrBapOverlay {
 
   private updateClockDisplay(): void {
     if (!this.currentState) return;
+    if (this.currentState.phase === 'idle') {
+      const label = this.currentState.catName.trim() || 'PurrBap';
+      if (this.timerPill) this.timerPill.textContent = label;
+      return;
+    }
     let remainingMs = 0;
 
     if (this.currentState.mood === 'excuse' && this.currentState.excuse) {

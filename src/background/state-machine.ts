@@ -1,4 +1,4 @@
-import { STRICTNESS_CONFIG } from '../shared/constants';
+import { HANGOUT_DAILY_TREAT_CAP, CHECKIN_TREAT_BONUS, STRICTNESS_CONFIG, todayKey } from '../shared/constants';
 import { normalizeHost } from '../shared/hash';
 import type { DailyStats, HabitData, ParkedTab, SessionState, Settings, StrictnessLevel } from '../shared/types';
 
@@ -249,5 +249,51 @@ export function awardTreats(habit: HabitData, amount: number): HabitData {
   return {
     ...habit,
     treats: Math.max(0, habit.treats + Math.round(amount))
+  };
+}
+
+function yesterdayKey(now = Date.now()): string {
+  return todayKey(new Date(now - 24 * 60 * 60 * 1000));
+}
+
+export function applyDailyCheckIn(
+  habit: HabitData,
+  now = Date.now()
+): { habit: HabitData; checkedIn: boolean } {
+  const today = todayKey(new Date(now));
+  if (habit.lastCheckInDate === today) {
+    return { habit, checkedIn: false };
+  }
+  const streakDays = habit.lastCheckInDate === yesterdayKey(now) ? habit.streakDays + 1 : 1;
+  return {
+    checkedIn: true,
+    habit: {
+      ...habit,
+      treats: habit.treats + CHECKIN_TREAT_BONUS,
+      bondXp: habit.bondXp + 3,
+      streakDays,
+      lastCheckInDate: today,
+      hangoutTreatsDate: today,
+      hangoutTreatsToday: 0
+    }
+  };
+}
+
+export function awardHangoutInteraction(
+  habit: HabitData,
+  now = Date.now()
+): { habit: HabitData; earnedTreat: boolean } {
+  const today = todayKey(new Date(now));
+  const usedToday = habit.hangoutTreatsDate === today ? habit.hangoutTreatsToday : 0;
+  const earnedTreat = usedToday < HANGOUT_DAILY_TREAT_CAP;
+  return {
+    earnedTreat,
+    habit: {
+      ...habit,
+      treats: habit.treats + (earnedTreat ? 1 : 0),
+      bondXp: habit.bondXp + 2,
+      hangoutTreatsDate: today,
+      hangoutTreatsToday: usedToday + (earnedTreat ? 1 : 0)
+    }
   };
 }

@@ -3,9 +3,12 @@ import {
   ALARM_EXCUSE_PREFIX,
   ALARM_OFFSCREEN_IDLE,
   ALARM_SESSION_END,
+  ALARM_WELLNESS,
   STRICTNESS_CONFIG,
+  WELLNESS_INTERVAL_MINUTES,
   createDefaultStats
 } from '../shared/constants';
+import { pickCompanionLine } from '../shared/companion';
 import { isLikelyDistractionTab, suggestGoalFromTab } from '../shared/goal-suggester';
 import { hostMatches, normalizeHost } from '../shared/hash';
 import {
@@ -20,6 +23,7 @@ import {
 } from '../shared/storage';
 import type {
   CatMood,
+  OverlayActionMessage,
   OverlayPushMessage,
   PageMeta,
   PurrBapSnapshot,
@@ -35,6 +39,8 @@ import { offscreenManager } from './offscreen-manager';
 import {
   addParkedTab,
   advanceSessionPhase,
+  applyDailyCheckIn,
+  awardHangoutInteraction,
   awardTreats,
   grantExcusePass,
   pauseFocusSession,
@@ -47,11 +53,21 @@ import {
 } from './state-machine';
 import { executeSafeTabSwat } from './tab-actions';
 
-async function safeSendToTab(tabId: number, message: OverlayPushMessage): Promise<void> {
+async function safeSendToTab(tabId: number, message: OverlayPushMessage | OverlayActionMessage): Promise<void> {
   try {
     await chrome.tabs.sendMessage(tabId, message);
   } catch {
-    // Content script may not be injected on chrome:// or discarded tabs
+    // Content script may not be injected on internal or discarded tabs
+  }
+}
+
+function scheduleWellnessAlarm(settings: Settings): void {
+  chrome.alarms.clear(ALARM_WELLNESS);
+  if (settings.wellnessNudgesEnabled) {
+    chrome.alarms.create(ALARM_WELLNESS, {
+      delayInMinutes: WELLNESS_INTERVAL_MINUTES,
+      periodInMinutes: WELLNESS_INTERVAL_MINUTES
+    });
   }
 }
 
@@ -288,12 +304,34 @@ chrome.runtime.onInstalled.addListener(async () => {
     loadStats(),
     loadHabit()
   ]);
+  const check = applyDailyCheckIn(habit);
   await Promise.all([
     saveSession(session),
     saveSettings(settings),
     saveStats(stats),
-    saveHabit(habit)
+    saveHabit(check.habit)
   ]);
+  scheduleWellnessAlarm(settings);
+});
+
+chrome.runtime.onStartup.addListener(async () => {
+  const [session, settings, stats, habit] = await Promise.all([
+    loadSession(),
+    loadSettings(),
+    loadStats(),
+    loadHabit()
+  ]);
+  const check = applyDailyCheckIn(habit);
+  if (check.checkedIn) {
+    await saveHabit(check.habit);
+  }
+  // Clear expired session cleanly after browser was closed past endsAt
+  if (session.phase !== 'idle' && session.endsAt !== null && session.endsAt <= Date.now()) {
+    const next = advanceSessionPhase(session, stats);
+    await Promise.all([saveSession(stopFocusSession(next.session)), saveStats(next.stats)]);
+    scheduleSessionAlarm(stopFocusSession(next.session));
+  }
+  scheduleWellnessAlarm(settings);
 });
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
@@ -325,6 +363,22 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 
   if (alarm.name === ALARM_OFFSCREEN_IDLE) {
     await offscreenManager.closeDocument();
+    return;
+  }
+
+  if (alarm.name === ALARM_WELLNESS) {
+    const [settings, session, activeTab] = await Promise.all([
+      loadSettings(),
+      loadSession(),
+      getActiveTab()
+    ]);
+    if (!settings.wellnessNudgesEnabled || !activeTab?.id) return;
+    if (!settings.showWhenIdle && session.phase === 'idle') return;
+    await safeSendToTab(activeTab.id, {
+      type: 'OVERLAY_ACTION',
+      action: 'wellness',
+      text: pickCompanionLine('wellness', settings.companionLang, settings.catName)
+    });
     return;
   }
 
@@ -410,7 +464,7 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
   const handle = async (): Promise<unknown> => {
     switch (rawMessage.type) {
       case 'GET_SNAPSHOT': {
-        const [session, settings, stats, habit, activeTab, nanoAvail] = await Promise.all([
+        const [session, settings, stats, rawHabit, activeTab, nanoAvail] = await Promise.all([
           loadSession(),
           loadSettings(),
           loadStats(),
@@ -418,11 +472,15 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
           getActiveTab(),
           isGeminiNanoAvailable()
         ]);
+        const check = applyDailyCheckIn(rawHabit);
+        if (check.checkedIn) {
+          await saveHabit(check.habit);
+        }
         const snapshot: PurrBapSnapshot = {
           session,
           settings,
           stats,
-          habit,
+          habit: check.habit,
           activeTabId: activeTab?.id ?? null,
           suggestedGoal: suggestGoalFromTab(activeTab?.title, activeTab?.url),
           geminiNanoAvailable: nanoAvail
@@ -500,6 +558,9 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
           }
         };
         await saveSettings(next);
+        if (rawMessage.patch.wellnessNudgesEnabled !== undefined) {
+          scheduleWellnessAlarm(next);
+        }
         const session = await loadSession();
         await broadcastOverlay(session, next);
         return { ok: true, settings: next };
@@ -644,9 +705,35 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
 
       case 'PET_CAT': {
         const habit = await loadHabit();
-        const nextHabit = { ...habit, bondXp: habit.bondXp + 1 };
-        await saveHabit(nextHabit);
-        return { ok: true, bondXp: nextHabit.bondXp };
+        const res = awardHangoutInteraction(habit);
+        await saveHabit(res.habit);
+        return { ok: true, bondXp: res.habit.bondXp, treats: res.habit.treats, earnedTreat: res.earnedTreat };
+      }
+
+      case 'PLAY_YARN': {
+        const habit = await loadHabit();
+        const res = awardHangoutInteraction(habit);
+        await saveHabit(res.habit);
+        return { ok: true, bondXp: res.habit.bondXp, treats: res.habit.treats, earnedTreat: res.earnedTreat };
+      }
+
+      case 'TRIGGER_OVERLAY_ACTION': {
+        const [activeTab, habit] = await Promise.all([getActiveTab(), loadHabit()]);
+        let nextHabit = habit;
+        let earnedTreat = false;
+        if (rawMessage.action === 'pet' || rawMessage.action === 'yarn') {
+          const res = awardHangoutInteraction(habit);
+          nextHabit = res.habit;
+          earnedTreat = res.earnedTreat;
+          await saveHabit(nextHabit);
+        }
+        if (activeTab?.id !== undefined) {
+          await safeSendToTab(activeTab.id, {
+            type: 'OVERLAY_ACTION',
+            action: rawMessage.action
+          });
+        }
+        return { ok: true, bondXp: nextHabit.bondXp, treats: nextHabit.treats, earnedTreat };
       }
 
       case 'SET_SOUNDSCAPE': {

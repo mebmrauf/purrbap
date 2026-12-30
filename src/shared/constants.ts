@@ -3,6 +3,12 @@ import type { CatAccessory, DailyStats, HabitData, SessionState, Settings } from
 export const ALARM_SESSION_END = 'purrbap_session_end';
 export const ALARM_EXCUSE_PREFIX = 'purrbap_excuse_';
 export const ALARM_OFFSCREEN_IDLE = 'purrbap_offscreen_idle';
+export const ALARM_WELLNESS = 'purrbap_wellness';
+
+export const SETTINGS_VERSION = 2;
+export const HANGOUT_DAILY_TREAT_CAP = 3;
+export const CHECKIN_TREAT_BONUS = 3;
+export const WELLNESS_INTERVAL_MINUTES = 25;
 
 export const OFFSCREEN_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 export const SEMANTIC_INFERENCE_TIMEOUT_MS = 1500;
@@ -192,8 +198,7 @@ export const STOPWORDS = new Set([
   'you', 'me', 'we', 'they', 'he', 'she', 'video', 'watch', 'page', 'home', 'new'
 ]);
 
-export function todayKey(): string {
-  const now = new Date();
+export function todayKey(now = new Date()): string {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
@@ -223,9 +228,11 @@ export function createDefaultSession(): SessionState {
 
 export function createDefaultSettings(): Settings {
   return {
+    settingsVersion: SETTINGS_VERSION,
     strictness: 'balanced',
     soundEnabled: true,
-    showWhenIdle: false,
+    showWhenIdle: true,
+    wellnessNudgesEnabled: true,
     catMinimized: false,
     catBreed: 'calico',
     catPersona: 'female',
@@ -277,7 +284,11 @@ export function createDefaultHabit(): HabitData {
     treats: 0,
     bondXp: 0,
     unlockedAccessories: ['none'],
-    parkedTabs: []
+    parkedTabs: [],
+    streakDays: 0,
+    lastCheckInDate: '',
+    hangoutTreatsDate: todayKey(),
+    hangoutTreatsToday: 0
   };
 }
 

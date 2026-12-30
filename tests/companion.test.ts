@@ -22,11 +22,13 @@ describe('PurrBap companion features', () => {
     expect(getDayGreeting('bn').length).toBeGreaterThan(5);
   });
 
-  it('returns celebration, break ritual, and personalized lines in all languages', () => {
+  it('returns celebration, break ritual, hangout, wellness, and personalized lines in all languages', () => {
     for (const lang of ['en', 'banglish', 'bn'] as const) {
       expect(pickCompanionLine('cheers', lang, 'Puchka').length).toBeGreaterThan(4);
       expect(pickCompanionLine('petted', lang, 'Milo').length).toBeGreaterThan(4);
       expect(pickCompanionLine('caught', lang, 'Biscuit').length).toBeGreaterThan(4);
+      expect(pickCompanionLine('hangout', lang, 'Puchka').length).toBeGreaterThan(4);
+      expect(pickCompanionLine('wellness', lang, 'Milo').length).toBeGreaterThan(4);
       expect(getCelebrateLine(lang).length).toBeGreaterThan(4);
       expect(getBreakRitualLine(lang).length).toBeGreaterThan(4);
     }

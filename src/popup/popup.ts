@@ -1,6 +1,6 @@
 import { earlyExitPhraseMatches, getEarlyExitPolicy } from '../background/state-machine';
 import { CAT_BREEDS, CAT_PERSONAS, buildCatSvg } from '../shared/cat-profiles';
-import { getBondInfo } from '../shared/companion';
+import { getBondInfo, getDayGreeting, pickCompanionLine } from '../shared/companion';
 import { ACCESSORY_COSTS } from '../shared/constants';
 import type {
   CatAccessory,
@@ -47,8 +47,28 @@ const openWardrobeLink = document.getElementById('open-wardrobe-link')!;
 const jumpCompanionBtn = document.getElementById('jump-companion')!;
 
 const navTabs = Array.from(document.querySelectorAll('.nav-tab')) as HTMLButtonElement[];
+const panelHome = document.getElementById('panel-home')!;
 const panelFocus = document.getElementById('panel-focus')!;
 const panelCompanion = document.getElementById('panel-companion')!;
+
+const homeCatPreview = document.getElementById('home-cat-preview')!;
+const homeCatTitle = document.getElementById('home-cat-title')!;
+const homeStreakPill = document.getElementById('home-streak-pill')!;
+const homeGreeting = document.getElementById('home-greeting')!;
+const homeBondTitle = document.getElementById('home-bond-title')!;
+const homeBondXp = document.getElementById('home-bond-xp')!;
+const homeBondFill = document.getElementById('home-bond-fill')!;
+const homePetBtn = document.getElementById('home-pet-btn')!;
+const homeYarnBtn = document.getElementById('home-yarn-btn')!;
+const homeCheerBtn = document.getElementById('home-cheer-btn')!;
+const homeFeedback = document.getElementById('home-feedback')!;
+const homeFocusTitle = document.getElementById('home-focus-title')!;
+const homeFocusSub = document.getElementById('home-focus-sub')!;
+const homeQuickFocusBtn = document.getElementById('home-quick-focus-btn')!;
+const homeOpenFocusBtn = document.getElementById('home-open-focus-btn')!;
+const homeStatStreak = document.getElementById('home-stat-streak')!;
+const homeStatBond = document.getElementById('home-stat-bond')!;
+const homeStatFocus = document.getElementById('home-stat-focus')!;
 
 const idleView = document.getElementById('idle-view')!;
 const activeView = document.getElementById('active-view')!;
@@ -142,12 +162,21 @@ function syncExitButtonState(): void {
   }
 }
 
-function switchTab(tab: 'focus' | 'companion'): void {
+function switchTab(tab: 'home' | 'focus' | 'companion'): void {
   for (const btn of navTabs) {
     btn.classList.toggle('active', btn.dataset.tab === tab);
   }
+  panelHome.classList.toggle('hidden', tab !== 'home');
   panelFocus.classList.toggle('hidden', tab !== 'focus');
   panelCompanion.classList.toggle('hidden', tab !== 'companion');
+}
+
+let homeFeedbackTimer: number | null = null;
+function showHomeFeedback(text: string): void {
+  homeFeedback.textContent = text;
+  homeFeedback.classList.remove('hidden');
+  if (homeFeedbackTimer !== null) clearTimeout(homeFeedbackTimer);
+  homeFeedbackTimer = window.setTimeout(() => homeFeedback.classList.add('hidden'), 2400);
 }
 
 function renderPresets(): void {
@@ -163,7 +192,23 @@ function renderCatViews(): void {
   const customName = snapshot?.settings.catName.trim();
   const title = customName ? `${customName} (${breed.name})` : `${breed.name}, ${persona.name}`;
   const bond = getBondInfo(snapshot?.habit.bondXp ?? 0);
+  const streak = Math.max(1, snapshot?.habit.streakDays ?? 1);
   popupBondLabel.textContent = `Lv ${bond.level} ${bond.title}`;
+  homeCatTitle.textContent = customName ? customName : `${breed.name} cat`;
+  homeStreakPill.textContent = `Day ${streak}`;
+  homeGreeting.textContent = getDayGreeting(snapshot?.settings.companionLang ?? 'en');
+  homeBondTitle.textContent = `Lv ${bond.level} ${bond.title}`;
+  homeBondXp.textContent = bond.xp >= bond.nextXp && bond.level === 4 ? 'Max bond' : `${bond.xp} / ${bond.nextXp} XP`;
+  homeBondFill.style.width = `${Math.max(8, Math.round(bond.progress * 100))}%`;
+  homeStatStreak.textContent = `${streak}d`;
+  homeStatBond.textContent = `Lv ${bond.level}`;
+  homeStatFocus.textContent = `${snapshot?.stats.focusMinutes ?? 0}m`;
+  homeCatPreview.innerHTML = buildCatSvg(selectedBreed, selectedPersona, {
+    width: 80,
+    height: 72,
+    interactive: false,
+    accessory: selectedAccessory
+  });
   if (document.activeElement !== popupCatName) {
     popupCatName.value = snapshot?.settings.catName ?? '';
   }
@@ -316,7 +361,11 @@ function render(): void {
 
   if (session.phase === 'idle') {
     resetExitGuard();
-    headerStatus.textContent = 'Ready to focus';
+    headerStatus.textContent = settings.showWhenIdle ? 'Hanging out' : 'Companion paused';
+    homeFocusTitle.textContent = 'Need Focus Mode?';
+    homeFocusSub.textContent = 'Optional timer and distraction swatting.';
+    homeQuickFocusBtn.classList.remove('hidden');
+    homeOpenFocusBtn.textContent = 'Focus';
     idleView.classList.remove('hidden');
     activeView.classList.add('hidden');
     durationInput.value = String(settings.defaultDurationMinutes);
@@ -340,10 +389,14 @@ function render(): void {
 
   headerStatus.textContent =
     session.phase === 'break'
-      ? 'Taking a break'
+      ? 'On break'
       : session.pausedRemainingMs !== null
-        ? 'Session paused'
-        : 'Focus session active';
+        ? 'Focus paused'
+        : 'Focusing';
+  homeFocusTitle.textContent = session.phase === 'break' ? 'Taking a break' : 'Focus session active';
+  homeFocusSub.textContent = session.goal ? session.goal : 'Distraction guard is running.';
+  homeQuickFocusBtn.classList.add('hidden');
+  homeOpenFocusBtn.textContent = 'Open timer';
 
   idleView.classList.add('hidden');
   activeView.classList.remove('hidden');
@@ -366,8 +419,40 @@ async function refresh(): Promise<void> {
 }
 
 for (const btn of navTabs) {
-  btn.addEventListener('click', () => switchTab((btn.dataset.tab as 'focus' | 'companion') || 'focus'));
+  btn.addEventListener('click', () => switchTab((btn.dataset.tab as 'home' | 'focus' | 'companion') || 'home'));
 }
+
+homePetBtn.addEventListener('click', async () => {
+  const res = await send<{ ok: boolean; earnedTreat?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'pet' });
+  const line = pickCompanionLine('petted', snapshot?.settings.companionLang ?? 'en', snapshot?.settings.catName ?? '');
+  showHomeFeedback(res?.earnedTreat ? `${line} (+1 treat)` : line);
+  await refresh();
+});
+
+homeYarnBtn.addEventListener('click', async () => {
+  const res = await send<{ ok: boolean; earnedTreat?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'yarn' });
+  const line = pickCompanionLine('hangout', snapshot?.settings.companionLang ?? 'en', snapshot?.settings.catName ?? '');
+  showHomeFeedback(res?.earnedTreat ? `${line} (+1 treat)` : line);
+  await refresh();
+});
+
+homeCheerBtn.addEventListener('click', async () => {
+  await send({ type: 'TRIGGER_OVERLAY_ACTION', action: 'cheer' });
+  showHomeFeedback(pickCompanionLine('cheers', snapshot?.settings.companionLang ?? 'en', snapshot?.settings.catName ?? ''));
+});
+
+homeQuickFocusBtn.addEventListener('click', async () => {
+  await send({
+    type: 'START_SESSION',
+    goal: '',
+    durationMinutes: 25,
+    breakMinutes: 5
+  });
+  await refresh();
+  switchTab('focus');
+});
+
+homeOpenFocusBtn.addEventListener('click', () => switchTab('focus'));
 
 jumpCompanionBtn.addEventListener('click', () => switchTab('companion'));
 openWardrobeLink.addEventListener('click', () => chrome.runtime.openOptionsPage());

@@ -14,7 +14,7 @@
           <img src="../icons/icon-32.png" alt="PurrBap logo" width="30" height="30" class="logo" />
           <div class="brand-text">
             <h1>PurrBap</h1>
-            <span class="brand-status" id="header-status">Ready to focus</span>
+            <span class="brand-status" id="header-status">Hanging out</span>
           </div>
         </div>
         <div class="header-actions">
@@ -43,20 +43,93 @@
         </div>
       </header>
 
-      <!-- Clean 2-Tab Navigation -->
-      <nav class="nav-tabs" aria-label="Popup views">
-        <button type="button" class="nav-tab active" data-tab="focus">
+      <!-- Clean 3-Tab Navigation -->
+      <nav class="nav-tabs nav-tabs-3" aria-label="Popup views">
+        <button type="button" class="nav-tab active" data-tab="home">
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.2L8 2.6l5.5 4.6v5.7a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V7.2z" /></svg>
+          <span>Home</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="focus">
           <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="5.5" /><polyline points="8 5 8 8 10.2 9.4" /></svg>
           <span>Focus</span>
         </button>
         <button type="button" class="nav-tab" data-tab="companion">
           <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7L4 2.5l3 2.3h2l3-2.3L13 7c0 3.4-2.2 5.8-5 5.8S3 10.4 3 7z" /></svg>
-          <span>Companion</span>
+          <span>Style</span>
         </button>
       </nav>
 
-      <!-- TAB 1: FOCUS (Fits cleanly without vertical scroll) -->
-      <div class="tab-panel" id="panel-focus">
+      <!-- TAB 1: HOME (Companion First) -->
+      <div class="tab-panel" id="panel-home">
+        <section class="card home-hero-card">
+          <div class="home-stage">
+            <div class="home-cat" id="home-cat-preview" aria-label="Your cat companion"></div>
+            <div class="home-copy">
+              <div class="home-title-row">
+                <strong id="home-cat-title">Calico</strong>
+                <span class="streak-pill" id="home-streak-pill">Day 1</span>
+              </div>
+              <p class="home-greeting" id="home-greeting">Cozy tab vibes.</p>
+              <div class="bond-bar-wrap">
+                <div class="bond-bar-meta">
+                  <span id="home-bond-title">Lv 1 New Friend</span>
+                  <span id="home-bond-xp">0 / 20 XP</span>
+                </div>
+                <div class="bond-bar-track">
+                  <div class="bond-bar-fill" id="home-bond-fill"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="home-actions">
+            <button type="button" class="companion-act-btn" id="home-pet-btn">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.2s-4.8-3-4.8-6.4A2.8 2.8 0 0 1 8 5.1a2.8 2.8 0 0 1 4.8 1.7c0 3.4-4.8 6.4-4.8 6.4z"/></svg>
+              <span>Pet</span>
+            </button>
+            <button type="button" class="companion-act-btn" id="home-yarn-btn">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="5"/><path d="M4.2 6.2c2.2.8 5 .8 7.6-.2M4.4 9.8c2.2-.8 5-.8 7.2.2M6.2 3.5c1.5 2.5 1.8 6 .4 9"/></svg>
+              <span>Yarn</span>
+            </button>
+            <button type="button" class="companion-act-btn" id="home-cheer-btn">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="8 2 9.8 6 14 6.5 10.9 9.3 11.7 13.5 8 11.4 4.3 13.5 5.1 9.3 2 6.5 6.2 6"/></svg>
+              <span>Cheer</span>
+            </button>
+          </div>
+          <p class="home-feedback hidden" id="home-feedback" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="card home-focus-card">
+          <div class="home-focus-copy">
+            <strong id="home-focus-title">Need Focus Mode?</strong>
+            <span id="home-focus-sub">Optional timer and distraction swatting.</span>
+          </div>
+          <div class="home-focus-btns">
+            <button type="button" class="ghost-btn" id="home-quick-focus-btn">Start 25m</button>
+            <button type="button" class="accent-pill-btn" id="home-open-focus-btn">Focus</button>
+          </div>
+        </section>
+
+        <section class="metrics">
+          <div class="metric">
+            <span class="metric-val" id="home-stat-streak">1d</span>
+            <span class="metric-lbl">Streak</span>
+          </div>
+          <div class="metric-divider"></div>
+          <div class="metric">
+            <span class="metric-val" id="home-stat-bond">Lv 1</span>
+            <span class="metric-lbl">Bond</span>
+          </div>
+          <div class="metric-divider"></div>
+          <div class="metric">
+            <span class="metric-val" id="home-stat-focus">0m</span>
+            <span class="metric-lbl">Focused</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 2: FOCUS -->
+      <div class="tab-panel hidden" id="panel-focus">
         <!-- Idle Setup View -->
         <section class="card setup-card" id="idle-view">
           <div class="mini-hero">
@@ -110,7 +183,7 @@
 
           <button id="start-btn" class="btn-primary">
             <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor"><polygon points="4,2 14,8 4,14" /></svg>
-            <span>Start study session</span>
+            <span>Start focus session</span>
           </button>
         </section>
 
@@ -202,7 +275,7 @@
         </section>
       </div>
 
-      <!-- TAB 2: COMPANION PICKER -->
+      <!-- TAB 3: STYLE PICKER -->
       <div class="tab-panel hidden" id="panel-companion">
         <section class="card companion-card">
           <div class="stage-box">
