@@ -28,7 +28,7 @@ During an active focus session, PurrBap inspects compact page metadata locally (
 
 ## 4. Optional On-Device AI
 
-- **Chrome built-in AI (Gemini Nano):** Runs entirely on-device inside Chrome where supported. No data is transmitted to external servers.
+- **Built-in browser AI (Gemini Nano):** Runs entirely on-device inside supported browsers. No data is transmitted to external servers.
 - **Optional fallback semantic model (`all-MiniLM-L6-v2`):** Strictly opt-in. Nothing is downloaded unless you click Download in Settings. Only the model weights (~23 MB) are fetched from Hugging Face CDN and cached locally in your browser. Zero browsing data or study goals are sent to Hugging Face or any third party. You can delete the cached model at any time in Settings.
 
 ## 5. Contact
