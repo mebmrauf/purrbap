@@ -1,5 +1,7 @@
 # PurrBap
 
+English | [বাংলা](README.bn.md)
+
 Purrs while you study. Baps when you stray.
 
 PurrBap is a lightweight, zero-API Chromium Manifest V3 extension that runs on macOS, Windows, and Linux. During a study session, an animated cat companion sits inside your active tab, taps its tiny mechanical keyboard as you type (without recording any characters), checks off-task pages locally, and stretches a paw straight up to the top tab bar to close distracting tabs.
@@ -44,6 +46,15 @@ npm run build
 ```
 
 Then load the generated `dist/` folder as an unpacked extension using the steps above.
+
+## Updating the Extension
+
+For maintainers shipping a new version:
+
+1. Bump `version` in both `package.json` and `manifest.json`.
+2. Open a pull request from a new branch, run `npm run typecheck && npm test && npm run build`, and merge into `main`.
+3. Zip the fresh `dist/` folder (for example `purrbap-v0.1.1.zip`) and attach it to a new GitHub Release.
+4. Upload the same zip to Microsoft Edge Add-ons (or Chrome Web Store). Store users update automatically in the background; GitHub zip users replace their folder and click reload in `chrome://extensions`.
 
 ## Privacy
 
