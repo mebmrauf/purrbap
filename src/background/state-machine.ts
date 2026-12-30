@@ -293,7 +293,24 @@ export function awardHangoutInteraction(
       treats: habit.treats + (earnedTreat ? 1 : 0),
       bondXp: habit.bondXp + 2,
       hangoutTreatsDate: today,
-      hangoutTreatsToday: usedToday + (earnedTreat ? 1 : 0)
+      hangoutTreatsToday: usedToday + (earnedTreat ? 1 : 0),
+      lastCaredAt: now
+    }
+  };
+}
+
+export function feedCatSnack(
+  habit: HabitData,
+  now = Date.now()
+): { habit: HabitData; gourmet: boolean } {
+  const gourmet = habit.treats > 0;
+  return {
+    gourmet,
+    habit: {
+      ...habit,
+      treats: gourmet ? habit.treats - 1 : habit.treats,
+      bondXp: habit.bondXp + (gourmet ? 6 : 2),
+      lastCaredAt: now
     }
   };
 }

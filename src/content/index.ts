@@ -79,6 +79,8 @@ if (!win.__purrbapLoaded) {
     onStareDone: () => void sendRuntime({ type: 'STARE_DONE' }),
     onPetCat: () => void sendRuntime({ type: 'PET_CAT' }),
     onPlayYarn: () => void sendRuntime({ type: 'PLAY_YARN' }),
+    onFeedCat: () => void sendRuntime({ type: 'FEED_CAT' }),
+    onBoopCat: () => void sendRuntime({ type: 'BOOP_CAT' }),
     onQuickFocus: () => void sendRuntime({ type: 'START_SESSION', goal: '', durationMinutes: 25, breakMinutes: 5 }),
     onSavePosition: (position) => void sendRuntime({ type: 'SAVE_CAT_POSITION', position }),
     onSetMinimized: (minimized) => void sendRuntime({ type: 'SET_CAT_MINIMIZED', minimized })

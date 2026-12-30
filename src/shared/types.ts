@@ -172,6 +172,7 @@ export interface HabitData {
   lastCheckInDate: string;
   hangoutTreatsDate: string;
   hangoutTreatsToday: number;
+  lastCaredAt?: number;
 }
 
 export interface PurrBapSnapshot {
@@ -223,7 +224,7 @@ export interface OverlayPushMessage {
 
 export interface OverlayActionMessage {
   type: 'OVERLAY_ACTION';
-  action: 'pet' | 'yarn' | 'cheer' | 'wellness';
+  action: 'pet' | 'yarn' | 'cheer' | 'feed' | 'boop' | 'nap' | 'wellness';
   text?: string;
 }
 
@@ -244,7 +245,9 @@ export type RuntimeRequest =
   | { type: 'UNLOCK_ACCESSORY'; accessory: CatAccessory }
   | { type: 'PET_CAT' }
   | { type: 'PLAY_YARN' }
-  | { type: 'TRIGGER_OVERLAY_ACTION'; action: 'pet' | 'yarn' | 'cheer' }
+  | { type: 'FEED_CAT' }
+  | { type: 'BOOP_CAT' }
+  | { type: 'TRIGGER_OVERLAY_ACTION'; action: 'pet' | 'yarn' | 'cheer' | 'feed' | 'boop' | 'nap' }
   | { type: 'SET_SOUNDSCAPE'; soundscape: SoundscapeType; volume: number }
   | { type: 'USER_CLOSE_CURRENT_TAB'; hostname: string; reason: string; url?: string; title?: string }
   | { type: 'WARNING_TIMEOUT'; hostname: string; reason: string; url?: string; title?: string }

@@ -42,6 +42,7 @@ import {
   applyDailyCheckIn,
   awardHangoutInteraction,
   awardTreats,
+  feedCatSnack,
   grantExcusePass,
   pauseFocusSession,
   recordBapStats,
@@ -718,14 +719,37 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
         return { ok: true, bondXp: res.habit.bondXp, treats: res.habit.treats, earnedTreat: res.earnedTreat };
       }
 
+      case 'FEED_CAT': {
+        const habit = await loadHabit();
+        const res = feedCatSnack(habit);
+        await saveHabit(res.habit);
+        return { ok: true, bondXp: res.habit.bondXp, treats: res.habit.treats, gourmet: res.gourmet };
+      }
+
+      case 'BOOP_CAT': {
+        const habit = await loadHabit();
+        const nextHabit = { ...habit, bondXp: habit.bondXp + 1, lastCaredAt: Date.now() };
+        await saveHabit(nextHabit);
+        return { ok: true, bondXp: nextHabit.bondXp, treats: nextHabit.treats };
+      }
+
       case 'TRIGGER_OVERLAY_ACTION': {
         const [activeTab, habit] = await Promise.all([getActiveTab(), loadHabit()]);
         let nextHabit = habit;
         let earnedTreat = false;
+        let gourmet = false;
         if (rawMessage.action === 'pet' || rawMessage.action === 'yarn') {
           const res = awardHangoutInteraction(habit);
           nextHabit = res.habit;
           earnedTreat = res.earnedTreat;
+          await saveHabit(nextHabit);
+        } else if (rawMessage.action === 'feed') {
+          const res = feedCatSnack(habit);
+          nextHabit = res.habit;
+          gourmet = res.gourmet;
+          await saveHabit(nextHabit);
+        } else if (rawMessage.action === 'boop') {
+          nextHabit = { ...habit, bondXp: habit.bondXp + 1, lastCaredAt: Date.now() };
           await saveHabit(nextHabit);
         }
         if (activeTab?.id !== undefined) {
@@ -734,7 +758,7 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
             action: rawMessage.action
           });
         }
-        return { ok: true, bondXp: nextHabit.bondXp, treats: nextHabit.treats, earnedTreat };
+        return { ok: true, bondXp: nextHabit.bondXp, treats: nextHabit.treats, earnedTreat, gourmet };
       }
 
       case 'SET_SOUNDSCAPE': {

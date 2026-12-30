@@ -113,7 +113,8 @@ export async function loadHabit(): Promise<HabitData> {
     streakDays: typeof stored?.streakDays === 'number' ? stored.streakDays : defaults.streakDays,
     lastCheckInDate: typeof stored?.lastCheckInDate === 'string' ? stored.lastCheckInDate : defaults.lastCheckInDate,
     hangoutTreatsDate: typeof stored?.hangoutTreatsDate === 'string' ? stored.hangoutTreatsDate : defaults.hangoutTreatsDate,
-    hangoutTreatsToday: typeof stored?.hangoutTreatsToday === 'number' ? stored.hangoutTreatsToday : defaults.hangoutTreatsToday
+    hangoutTreatsToday: typeof stored?.hangoutTreatsToday === 'number' ? stored.hangoutTreatsToday : defaults.hangoutTreatsToday,
+    lastCaredAt: typeof stored?.lastCaredAt === 'number' ? stored.lastCaredAt : undefined
   };
 }
 

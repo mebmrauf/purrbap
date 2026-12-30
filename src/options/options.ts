@@ -10,7 +10,6 @@ function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
 }
 
 const savedPill = document.getElementById('saved-pill')!;
-const saveInlineMsg = document.getElementById('save-inline-msg')!;
 const toastEl = document.getElementById('toast')!;
 const allowHosts = document.getElementById('allow-hosts') as HTMLTextAreaElement;
 const blockHosts = document.getElementById('block-hosts') as HTMLTextAreaElement;
@@ -218,24 +217,36 @@ if (typeof navMem === 'number' && navMem <= 2) {
 
 let toastTimer: number | null = null;
 let savedBtnTimer: number | null = null;
+let formDirty = false;
 
-function flashSaved(message = 'Settings saved', isError = false): void {
-  savedPill.textContent = isError ? 'Save failed' : 'Saved';
-  savedPill.classList.toggle('err', isError);
-  savedPill.classList.remove('hidden');
+function markFormDirty(dirty: boolean): void {
+  formDirty = dirty;
+  saveBtn.classList.toggle('is-dirty', dirty);
+  if (dirty) {
+    saveBtn.classList.remove('is-saved');
+    saveBtn.textContent = 'Save changes';
+  } else if (!saveBtn.classList.contains('is-saved')) {
+    saveBtn.textContent = 'Save settings';
+  }
+}
 
-  saveInlineMsg.textContent = message;
-  saveInlineMsg.className = `save-inline-msg ${isError ? 'err' : 'ok'}`;
+function flashSaved(message = 'Updated', isError = false): void {
+  if (isError) {
+    savedPill.textContent = 'Save failed';
+    savedPill.classList.add('err');
+    savedPill.classList.remove('hidden');
+  } else {
+    savedPill.classList.add('hidden');
+  }
 
   toastEl.textContent = message;
   toastEl.className = `toast ${isError ? 'err' : 'ok'}`;
 
   if (toastTimer !== null) clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
-    savedPill.classList.add('hidden');
     toastEl.classList.add('hidden');
-    saveInlineMsg.textContent = '';
-  }, 2400);
+    if (!isError) savedPill.classList.add('hidden');
+  }, isError ? 3400 : 1900);
 }
 
 async function patchSettings(patch: Partial<Settings>, message = 'Settings saved'): Promise<boolean> {
@@ -408,16 +419,21 @@ function collectFormPatch(): Partial<Settings> {
   };
 }
 
+for (const field of [allowHosts, blockHosts, defaultDuration, defaultBreak, excuseMinutes]) {
+  field.addEventListener('input', () => markFormDirty(true));
+}
+
 saveBtn.addEventListener('click', async () => {
-  const ok = await patchSettings(collectFormPatch(), 'All settings saved');
+  const ok = await patchSettings(collectFormPatch(), 'Settings saved');
   if (!ok) return;
-  saveBtn.textContent = 'Saved!';
+  markFormDirty(false);
+  saveBtn.textContent = 'Saved';
   saveBtn.classList.add('is-saved');
   if (savedBtnTimer !== null) clearTimeout(savedBtnTimer);
   savedBtnTimer = window.setTimeout(() => {
-    saveBtn.textContent = 'Save settings';
+    if (!formDirty) saveBtn.textContent = 'Save settings';
     saveBtn.classList.remove('is-saved');
-  }, 1800);
+  }, 1500);
 });
 
 // Auto-save every toggle, select, and cat-name edit immediately for consistent UX

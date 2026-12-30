@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getBondInfo, getBreakRitualLine, getCelebrateLine, getDayGreeting, getDayMood, pickCompanionLine } from '../src/shared/companion';
+import { getBondInfo, getBreakRitualLine, getCareMoodLabel, getCelebrateLine, getDayGreeting, getDayMood, pickCompanionLine } from '../src/shared/companion';
 
 describe('PurrBap companion features', () => {
   it('computes gentle bond levels without negative values', () => {
@@ -29,8 +29,18 @@ describe('PurrBap companion features', () => {
       expect(pickCompanionLine('caught', lang, 'Biscuit').length).toBeGreaterThan(4);
       expect(pickCompanionLine('hangout', lang, 'Puchka').length).toBeGreaterThan(4);
       expect(pickCompanionLine('wellness', lang, 'Milo').length).toBeGreaterThan(4);
+      expect(pickCompanionLine('fed', lang, 'Puchka').length).toBeGreaterThan(4);
+      expect(pickCompanionLine('booped', lang, 'Milo').length).toBeGreaterThan(4);
+      expect(pickCompanionLine('nap', lang, 'Biscuit').length).toBeGreaterThan(4);
+      expect(pickCompanionLine('wake', lang, 'Puchka').length).toBeGreaterThan(4);
       expect(getCelebrateLine(lang).length).toBeGreaterThan(4);
       expect(getBreakRitualLine(lang).length).toBeGreaterThan(4);
     }
+    const now = 1_000_000_000;
+    expect(getCareMoodLabel(undefined, now)).toBe('Cozy');
+    expect(getCareMoodLabel(now - 5 * 60_000, now)).toBe('Happy');
+    expect(getCareMoodLabel(now - 30 * 60_000, now)).toBe('Playful');
+    expect(getCareMoodLabel(now - 120 * 60_000, now)).toBe('Cozy');
+    expect(getCareMoodLabel(now - 300 * 60_000, now)).toBe('Sleepy');
   });
 });

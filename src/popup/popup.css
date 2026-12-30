@@ -937,6 +937,23 @@ h1 {
   text-overflow: ellipsis;
 }
 
+.home-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.care-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  white-space: nowrap;
+}
+
 .streak-pill {
   font-size: 10px;
   font-weight: 800;
@@ -988,6 +1005,11 @@ h1 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
+}
+
+.home-actions.home-actions-4 {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
 }
 
 .companion-act-btn {

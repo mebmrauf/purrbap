@@ -1,6 +1,6 @@
 import { earlyExitPhraseMatches, getEarlyExitPolicy } from '../background/state-machine';
 import { CAT_BREEDS, CAT_PERSONAS, buildCatSvg } from '../shared/cat-profiles';
-import { getBondInfo, getDayGreeting, pickCompanionLine } from '../shared/companion';
+import { getBondInfo, getCareMoodLabel, getDayGreeting, pickCompanionLine } from '../shared/companion';
 import { ACCESSORY_COSTS } from '../shared/constants';
 import type {
   CatAccessory,
@@ -53,12 +53,14 @@ const panelCompanion = document.getElementById('panel-companion')!;
 
 const homeCatPreview = document.getElementById('home-cat-preview')!;
 const homeCatTitle = document.getElementById('home-cat-title')!;
+const homeCarePill = document.getElementById('home-care-pill')!;
 const homeStreakPill = document.getElementById('home-streak-pill')!;
 const homeGreeting = document.getElementById('home-greeting')!;
 const homeBondTitle = document.getElementById('home-bond-title')!;
 const homeBondXp = document.getElementById('home-bond-xp')!;
 const homeBondFill = document.getElementById('home-bond-fill')!;
 const homePetBtn = document.getElementById('home-pet-btn')!;
+const homeFeedBtn = document.getElementById('home-feed-btn')!;
 const homeYarnBtn = document.getElementById('home-yarn-btn')!;
 const homeCheerBtn = document.getElementById('home-cheer-btn')!;
 const homeFeedback = document.getElementById('home-feedback')!;
@@ -196,6 +198,7 @@ function renderCatViews(): void {
   const streak = Math.max(1, snapshot?.habit.streakDays ?? 1);
   popupBondLabel.textContent = `Lv ${bond.level} ${bond.title}`;
   homeCatTitle.textContent = customName ? customName : `${breed.name} cat`;
+  homeCarePill.textContent = getCareMoodLabel(snapshot?.habit.lastCaredAt);
   homeStreakPill.textContent = `Day ${streak}`;
   homeGreeting.textContent = getDayGreeting(snapshot?.settings.companionLang ?? 'en');
   homeBondTitle.textContent = `Lv ${bond.level} ${bond.title}`;
@@ -427,6 +430,13 @@ homePetBtn.addEventListener('click', async () => {
   const res = await send<{ ok: boolean; earnedTreat?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'pet' });
   const line = pickCompanionLine('petted', snapshot?.settings.companionLang ?? 'en', snapshot?.settings.catName ?? '');
   showHomeFeedback(res?.earnedTreat ? `${line} (+1 treat)` : line);
+  await refresh();
+});
+
+homeFeedBtn.addEventListener('click', async () => {
+  const res = await send<{ ok: boolean; gourmet?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'feed' });
+  const line = pickCompanionLine('fed', snapshot?.settings.companionLang ?? 'en', snapshot?.settings.catName ?? '');
+  showHomeFeedback(res?.gourmet ? `${line} (+6 bond XP)` : `${line} (+2 bond XP)`);
   await refresh();
 });
 

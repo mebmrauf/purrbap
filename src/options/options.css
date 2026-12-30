@@ -344,6 +344,11 @@ h3 {
   box-shadow: 0 2px 8px rgba(47, 112, 72, 0.25);
 }
 
+.btn-primary.is-dirty {
+  background: #b8562b;
+  box-shadow: 0 0 0 2px rgba(217, 107, 76, 0.28);
+}
+
 .toast {
   position: fixed;
   right: 1.375rem;

@@ -4,6 +4,7 @@ import {
   applyDailyCheckIn,
   awardHangoutInteraction,
   earlyExitPhraseMatches,
+  feedCatSnack,
   getEarlyExitPolicy,
   grantExcusePass,
   pauseFocusSession,
@@ -158,6 +159,21 @@ describe('PurrBap session state machine', () => {
     }
     expect(habit.treats).toBe(beforeTreats + 3);
     expect(habit.bondXp).toBe(resetStreak.habit.bondXp + 10);
+  });
+
+  it('feeds gourmet treats when available and free snacks when treats are zero', () => {
+    const base = { ...createDefaultHabit(), treats: 1, bondXp: 10 };
+    const gourmet = feedCatSnack(base, 5000);
+    expect(gourmet.gourmet).toBe(true);
+    expect(gourmet.habit.treats).toBe(0);
+    expect(gourmet.habit.bondXp).toBe(16);
+    expect(gourmet.habit.lastCaredAt).toBe(5000);
+
+    const snack = feedCatSnack(gourmet.habit, 6000);
+    expect(snack.gourmet).toBe(false);
+    expect(snack.habit.treats).toBe(0);
+    expect(snack.habit.bondXp).toBe(18);
+    expect(snack.habit.lastCaredAt).toBe(6000);
   });
 
   it('defaults showWhenIdle, wellnessNudgesEnabled, and typingSound in v0.2.0', () => {

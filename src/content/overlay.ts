@@ -5,7 +5,7 @@ import type { CatAccessory, CatBreed, CatMood, CatPersona, CatPosition, OverlayP
 import { ICONS } from './cat-svg';
 import catCss from './cat.css?inline';
 import { setFocusLensActive } from './focus-lens';
-import { playCelebrateChime, playKeyTap, playPurr, playSoftBap, playWarningChirp, playYarnPop, unlockAudio } from './sound';
+import { playBoop, playCelebrateChime, playKeyTap, playPurr, playSnackCrunch, playSoftBap, playWarningChirp, playYarnPop, unlockAudio } from './sound';
 
 export interface ExcuseResponse {
   ok: boolean;
@@ -22,6 +22,8 @@ export interface OverlayCallbacks {
   onStareDone: () => void;
   onPetCat: () => void;
   onPlayYarn: () => void;
+  onFeedCat: () => void;
+  onBoopCat: () => void;
   onQuickFocus: () => void;
   onSavePosition: (position: CatPosition) => void;
   onSetMinimized: (minimized: boolean) => void;
@@ -103,7 +105,9 @@ export class PurrBapOverlay {
     stage.innerHTML = `
       <div class="pb-controls">
         <button class="pb-icon-btn" data-action="pet" title="Pet companion">${ICONS.heart}</button>
+        <button class="pb-icon-btn" data-action="feed" title="Feed snack">${ICONS.snack}</button>
         <button class="pb-icon-btn" data-action="yarn" title="Toss yarn ball">${ICONS.yarn}</button>
+        <button class="pb-icon-btn" data-action="nap" title="Toggle nap">${ICONS.moon}</button>
         <button class="pb-icon-btn" data-action="quick-focus" title="Start quick focus">${ICONS.play}</button>
         <button class="pb-icon-btn" data-action="minimize" title="Minimize PurrBap">${ICONS.minimize}</button>
       </div>
@@ -143,9 +147,24 @@ export class PurrBapOverlay {
       this.triggerPetReaction();
     });
 
+    stage.querySelector('[data-action="feed"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.triggerFeedReaction(true);
+    });
+
     stage.querySelector('[data-action="yarn"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
       this.triggerYarnReaction(true);
+    });
+
+    stage.querySelector('[data-action="nap"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.triggerNapToggle();
+    });
+
+    this.catSlot?.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      this.triggerBoopReaction(true);
     });
 
     stage.querySelector('[data-action="quick-focus"]')?.addEventListener('click', (e) => {
@@ -265,13 +284,63 @@ export class PurrBapOverlay {
     if (notify) this.callbacks.onPlayYarn();
   }
 
-  triggerExternalAction(action: 'pet' | 'yarn' | 'cheer' | 'wellness', text?: string): void {
+  private playGesture(gesture: 'boop' | 'happy' | 'wake', ms = 750): void {
+    if (!this.root) return;
+    this.root.dataset.gesture = '';
+    void this.root.offsetWidth;
+    this.root.dataset.gesture = gesture;
+    window.setTimeout(() => {
+      if (this.root && this.root.dataset.gesture === gesture) {
+        this.root.dataset.gesture = '';
+      }
+    }, ms);
+  }
+
+  private triggerFeedReaction(notify = false): void {
+    if (!this.root) return;
+    this.playGesture('happy', 1700);
+    this.spawnConfetti();
+    playSnackCrunch(Boolean(this.currentState?.soundEnabled));
+    this.showCheer(pickCompanionLine('fed', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
+    if (notify) this.callbacks.onFeedCat();
+  }
+
+  private triggerBoopReaction(notify = false): void {
+    if (!this.root) return;
+    this.playGesture('boop', 520);
+    playBoop(Boolean(this.currentState?.soundEnabled));
+    this.showCheer(pickCompanionLine('booped', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
+    if (notify) this.callbacks.onBoopCat();
+  }
+
+  private triggerNapToggle(): void {
+    if (!this.root) return;
+    const isNapping = this.root.dataset.mood === 'napping';
+    if (isNapping) {
+      this.root.dataset.mood = this.currentState?.phase === 'break' ? 'break' : 'studying';
+      this.lastActivityAt = Date.now();
+      this.playGesture('wake', 700);
+      this.showCheer(pickCompanionLine('wake', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
+    } else {
+      this.root.dataset.mood = 'napping';
+      this.showCheer(pickCompanionLine('nap', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
+    }
+  }
+
+  triggerExternalAction(action: 'pet' | 'yarn' | 'cheer' | 'feed' | 'boop' | 'nap' | 'wellness', text?: string): void {
     if (!this.root || this.root.classList.contains('pb-hidden')) return;
     if (action === 'pet') {
       this.triggerPetReaction(false);
     } else if (action === 'yarn') {
       this.triggerYarnReaction(false);
+    } else if (action === 'feed') {
+      this.triggerFeedReaction(false);
+    } else if (action === 'boop') {
+      this.triggerBoopReaction(false);
+    } else if (action === 'nap') {
+      this.triggerNapToggle();
     } else if (action === 'cheer') {
+      this.playGesture('happy', 1700);
       this.spawnConfetti();
       this.showCheer(pickCompanionLine('cheers', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
     } else if (action === 'wellness') {

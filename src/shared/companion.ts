@@ -43,6 +43,10 @@ interface PhraseSet {
   caught: string[];
   hangout: string[];
   wellness: string[];
+  fed: string[];
+  booped: string[];
+  nap: string[];
+  wake: string[];
   celebrate: string;
   breakRitual: string;
   greetings: Record<DayMood, string>;
@@ -78,6 +82,28 @@ const PHRASES: Record<CompanionLang, PhraseSet> = {
       '20-20-20: look 20 ft away for 20s.',
       'Roll your shoulders and unclench your jaw.',
       'Time for a quick stretch beside {name}.'
+    ],
+    fed: [
+      'Crunch crunch! That was delicious.',
+      '{name} does a happy little paw dance.',
+      'Best snack ever. Thank you.',
+      'Purring with a full tummy.'
+    ],
+    booped: [
+      'Boop! Whiskers wiggling.',
+      'Hey! Gentle on the nose.',
+      '{name} blinked twice and forgave you.',
+      'Tiny surprised chirp.'
+    ],
+    nap: [
+      'Curling up for a cozy nap.',
+      'Resting paws right here beside you.',
+      '{name} is drifting into dreamland.'
+    ],
+    wake: [
+      'Big stretch! Ready to hang out.',
+      'Yawn... oh, hello again.',
+      '{name} is awake and watching your cursor.'
     ],
     celebrate: 'Session complete. You earned that break.',
     breakRitual: '20-20-20: look 20 ft away for 20s and drink water.',
@@ -119,6 +145,28 @@ const PHRASES: Record<CompanionLang, PhraseSet> = {
       'Ghar ta ektu ghorao, relax koro.',
       '{name} er shathe ektu stretch koro.'
     ],
+    fed: [
+      'Kurmuch kurmuch! Darun khabar.',
+      '{name} khushi te nachche.',
+      'Pet bhore gese, thank you.',
+      'Aro bhalo lagche ekhon.'
+    ],
+    booped: [
+      'Boop! Naake chulke gelo.',
+      'Oi, aste boop koro!',
+      '{name} ektu obak hoye heshe dilo.',
+      'Chotto ekta meow!'
+    ],
+    nap: [
+      'Ektu ghumiye nichi ekhane.',
+      'Cozy nap time.',
+      '{name} chokh bujhe aram korche.'
+    ],
+    wake: [
+      'Boro ekta ari bhanglam!',
+      'Abar uthe porechi, hello.',
+      '{name} ready tomar pashe thakte.'
+    ],
     celebrate: 'Session done! Ebar bhalo kore break nao.',
     breakRitual: 'Ektu pani khao ar 20s dure takao.',
     greetings: {
@@ -159,6 +207,28 @@ const PHRASES: Record<CompanionLang, PhraseSet> = {
       'কাঁধ দুটো একটু হালকা করে ঘোরও।',
       '{name} এর সাথে একটু হাত-পা ছাড়ো।'
     ],
+    fed: [
+      'মচমচ! দারুণ স্বাদের খাবার।',
+      '{name} আনন্দে লেজ নাড়ছে।',
+      'পেট ভরে গেছে, ধন্যবাদ।',
+      'এখন বেশ আরাম লাগছে।'
+    ],
+    booped: [
+      'বুপ! নাকে সুড়সুড়ি লাগল।',
+      'আস্তে করে নাকে টোকা দাও!',
+      '{name} একটু অবাক হয়ে হেসে ফেলল।',
+      'মিষ্টি ছোট্ট মিউ।'
+    ],
+    nap: [
+      'এখানে একটু ঘুমিয়ে নিচ্ছি।',
+      'আরামদায়ক ঘুমের সময়।',
+      '{name} চোখ বন্ধ করে বিশ্রাম নিচ্ছে।'
+    ],
+    wake: [
+      'বড় একটা আড়মোড়া ভেঙে উঠলাম!',
+      'আবার জেগে গেছি, হ্যালো।',
+      '{name} আবার তোমার পাশে আছে।'
+    ],
     celebrate: 'সেশন শেষ! এবার সুন্দর একটি বিরতি নাও।',
     breakRitual: 'একটু পানি খাও এবং ২০ সেকেন্ড দূরে তাকাও।',
     greetings: {
@@ -176,8 +246,19 @@ function formatLine(template: string, catName: string): string {
   return template.replace(/\{name\}/g, safeName);
 }
 
+export type CompanionLineKind =
+  | 'cheers'
+  | 'petted'
+  | 'caught'
+  | 'hangout'
+  | 'wellness'
+  | 'fed'
+  | 'booped'
+  | 'nap'
+  | 'wake';
+
 export function pickCompanionLine(
-  kind: 'cheers' | 'petted' | 'caught' | 'hangout' | 'wellness',
+  kind: CompanionLineKind,
   lang: CompanionLang = 'en',
   catName = ''
 ): string {
@@ -185,6 +266,15 @@ export function pickCompanionLine(
   const list = set[kind];
   const raw = list[Math.floor(Math.random() * list.length)];
   return formatLine(raw, catName);
+}
+
+export function getCareMoodLabel(lastCaredAt?: number, now = Date.now()): string {
+  if (!lastCaredAt) return 'Cozy';
+  const minsAgo = (now - lastCaredAt) / 60000;
+  if (minsAgo < 15) return 'Happy';
+  if (minsAgo < 60) return 'Playful';
+  if (minsAgo < 240) return 'Cozy';
+  return 'Sleepy';
 }
 
 export function getCelebrateLine(lang: CompanionLang = 'en'): string {
