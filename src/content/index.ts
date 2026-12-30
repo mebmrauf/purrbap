@@ -83,6 +83,7 @@ if (!win.__purrbapLoaded) {
   });
 
   let lastUrl = '';
+  let lastActiveStudying = false;
   let reportDebounce: number | null = null;
 
   function reportCurrentPage(): void {
@@ -103,10 +104,10 @@ if (!win.__purrbapLoaded) {
     sendRuntime({ type: 'PAGE_META', meta });
   }
 
-  function scheduleReport(delayMs = 450): void {
+  function scheduleReport(delayMs = 450, force = false): void {
     if (reportDebounce !== null) clearTimeout(reportDebounce);
     reportDebounce = window.setTimeout(() => {
-      if (window.location.href !== lastUrl || !lastUrl) {
+      if (force || window.location.href !== lastUrl || !lastUrl) {
         lastUrl = window.location.href;
         reportCurrentPage();
       }
@@ -117,6 +118,17 @@ if (!win.__purrbapLoaded) {
   chrome.runtime.onMessage.addListener((msg: OverlayPushMessage) => {
     if (msg && msg.type === 'OVERLAY_UPDATE') {
       overlay.applyUpdate(msg);
+      const nowActiveStudying = msg.phase === 'studying' && msg.pausedRemainingMs === null;
+      const isIdleTransition =
+        msg.mood !== 'warning' &&
+        msg.mood !== 'swatting' &&
+        msg.mood !== 'staring' &&
+        msg.mood !== 'excuse';
+      // Re-classify immediately when a focus session starts or resumes on a visible tab
+      if (nowActiveStudying && !lastActiveStudying && !document.hidden && isIdleTransition) {
+        scheduleReport(150, true);
+      }
+      lastActiveStudying = nowActiveStudying;
     }
   });
 
@@ -212,6 +224,8 @@ if (!win.__purrbapLoaded) {
   // Hydrate immediately on load so the cat appears right away on study tabs
   void sendRuntime<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' }).then((snap) => {
     if (!snap || !snap.session || !snap.settings) return;
+    lastActiveStudying =
+      snap.session.phase === 'studying' && snap.session.pausedRemainingMs === null;
     overlay.applyUpdate({
       type: 'OVERLAY_UPDATE',
       phase: snap.session.phase,
