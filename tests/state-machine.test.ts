@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import {
+  advanceSessionPhase,
+  grantExcusePass,
+  pauseFocusSession,
+  recordBapStats,
+  recordStrikeAndCheckLock,
+  resumeFocusSession,
+  startFocusSession,
+  stopFocusSession
+} from '../src/background/state-machine';
+import {
+  createDefaultSession,
+  createDefaultSettings,
+  createDefaultStats
+} from '../src/shared/constants';
+
+describe('PurrBap session state machine', () => {
+  it('starts, pauses, resumes, and stops focus sessions using timestamps', () => {
+    const start = 1_000_000;
+    const started = startFocusSession(createDefaultSession(), 'Physics Ch 3', 50, 10, start);
+    expect(started.phase).toBe('studying');
+    expect(started.endsAt).toBe(start + 50 * 60 * 1000);
+
+    const paused = pauseFocusSession(started, start + 10 * 60 * 1000);
+    expect(paused.endsAt).toBeNull();
+    expect(paused.pausedRemainingMs).toBe(40 * 60 * 1000);
+
+    const resumed = resumeFocusSession(paused, start + 15 * 60 * 1000);
+    expect(resumed.endsAt).toBe(start + 55 * 60 * 1000);
+    expect(resumed.pausedRemainingMs).toBeNull();
+
+    const stopped = stopFocusSession(resumed);
+    expect(stopped.phase).toBe('idle');
+    expect(stopped.endsAt).toBeNull();
+  });
+
+  it('transitions studying to break and logs focus minutes', () => {
+    const session = startFocusSession(createDefaultSession(), 'History', 25, 5, 0);
+    const stats = createDefaultStats();
+
+    const toBreak = advanceSessionPhase(session, stats, 25 * 60 * 1000);
+    expect(toBreak.session.phase).toBe('break');
+    expect(toBreak.stats.focusMinutes).toBe(25);
+    expect(toBreak.stats.bestStreakMinutes).toBe(25);
+
+    const toIdle = advanceSessionPhase(toBreak.session, toBreak.stats, 30 * 60 * 1000);
+    expect(toIdle.session.phase).toBe('idle');
+  });
+
+  it('escalates strikes and locks a domain on balanced threshold', () => {
+    const settings = createDefaultSettings();
+    let session = startFocusSession(createDefaultSession(), 'BIO120', 50, 10, 0);
+
+    const s1 = recordStrikeAndCheckLock(session, 'www.instagram.com', settings, 100);
+    expect(s1.strike).toBe(1);
+    expect(s1.locked).toBe(false);
+    session = s1.session;
+
+    const s2 = recordStrikeAndCheckLock(session, 'instagram.com', settings, 200);
+    expect(s2.strike).toBe(2);
+    expect(s2.locked).toBe(false);
+    session = s2.session;
+
+    const s3 = recordStrikeAndCheckLock(session, 'instagram.com', settings, 300);
+    expect(s3.strike).toBe(3);
+    expect(s3.locked).toBe(true);
+    expect(s3.session.lockedHosts).toContain('instagram.com');
+  });
+
+  it('never full-domain locks mixed platforms like YouTube or Reddit', () => {
+    const settings = { ...createDefaultSettings(), strictness: 'strict' as const };
+    let session = startFocusSession(createDefaultSession(), 'BIO120', 50, 10, 0);
+
+    for (let i = 0; i < 4; i++) {
+      const next = recordStrikeAndCheckLock(session, 'www.youtube.com', settings, i * 100);
+      expect(next.locked).toBe(false);
+      session = next.session;
+    }
+    expect(session.lockedHosts).not.toContain('youtube.com');
+  });
+
+  it('grants excuse passes and records bap stats cleanly', () => {
+    const session = startFocusSession(createDefaultSession(), 'Math', 50, 10, 0);
+    const stats = createDefaultStats();
+
+    const pass = grantExcusePass(session, stats, 'www.instagram.com', 'project DM', 2, 1000);
+    expect(pass.session.excusePasses['instagram.com'].expiresAt).toBe(1000 + 2 * 60 * 1000);
+    expect(pass.stats.excusesGranted).toBe(1);
+
+    const nextStats = recordBapStats(pass.stats, 'instagram.com');
+    expect(nextStats.tabsBapped).toBe(1);
+    expect(nextStats.bapsByHost['instagram.com']).toBe(1);
+  });
+});

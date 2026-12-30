@@ -1,0 +1,23 @@
+{
+  "name": "purrbap",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Purrs while you study. Baps when you stray. Zero-API cross-platform study companion extension.",
+  "scripts": {
+    "build:icons": "node scripts/generate-icons.mjs",
+    "build": "node scripts/generate-icons.mjs && node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.4.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.313",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.7"
+  }
+}

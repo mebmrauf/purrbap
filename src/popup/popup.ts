@@ -1,0 +1,422 @@
+import { CAT_BREEDS, CAT_PERSONAS, buildCatSvg } from '../shared/cat-profiles';
+import { ACCESSORY_COSTS } from '../shared/constants';
+import type {
+  CatAccessory,
+  CatBreed,
+  CatPersona,
+  PurrBapSnapshot,
+  RuntimeRequest,
+  SoundscapeType,
+  StrictnessLevel
+} from '../shared/types';
+
+function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
+  return chrome.runtime.sendMessage(msg) as Promise<T>;
+}
+
+function formatClock(ms: number): string {
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+const STRICTNESS_HINTS: Record<StrictnessLevel, string> = {
+  chill: 'Gentle 9s warning',
+  balanced: 'Warn first, bap on repeat',
+  strict: 'Instant bap on distractions'
+};
+
+const RING_CIRCUMFERENCE = 2 * Math.PI * 43;
+const ACCESSORY_LIST: CatAccessory[] = ['none', 'scarf', 'headphones', 'beret', 'sunglasses', 'gradcap'];
+
+const headerStatus = document.getElementById('header-status')!;
+const treatCount = document.getElementById('treat-count')!;
+const openOptionsBtn = document.getElementById('open-options')!;
+const openWardrobeLink = document.getElementById('open-wardrobe-link')!;
+const jumpCompanionBtn = document.getElementById('jump-companion')!;
+
+const navTabs = Array.from(document.querySelectorAll('.nav-tab')) as HTMLButtonElement[];
+const panelFocus = document.getElementById('panel-focus')!;
+const panelCompanion = document.getElementById('panel-companion')!;
+
+const idleView = document.getElementById('idle-view')!;
+const activeView = document.getElementById('active-view')!;
+const miniCatPreview = document.getElementById('mini-cat-preview')!;
+const miniCatName = document.getElementById('mini-cat-name')!;
+const miniCatSub = document.getElementById('mini-cat-sub')!;
+const goalInput = document.getElementById('goal-input') as HTMLInputElement;
+const suggestGoalBtn = document.getElementById('suggest-goal-btn') as HTMLButtonElement;
+const durationInput = document.getElementById('duration-input') as HTMLInputElement;
+const breakInput = document.getElementById('break-input') as HTMLInputElement;
+const presetBtns = Array.from(document.querySelectorAll('.preset-btn')) as HTMLButtonElement[];
+const strictnessHint = document.getElementById('strictness-hint')!;
+const strictnessBtns = Array.from(document.querySelectorAll('#strictness-group button')) as HTMLButtonElement[];
+const startBtn = document.getElementById('start-btn')!;
+const pauseBtn = document.getElementById('pause-btn')!;
+const stopBtn = document.getElementById('stop-btn')!;
+const ringFill = document.getElementById('ring-fill')!;
+const phaseBadge = document.getElementById('phase-badge')!;
+const sessionClock = document.getElementById('session-clock')!;
+const activeGoal = document.getElementById('active-goal')!;
+
+const soundBtns = Array.from(document.querySelectorAll('#soundscape-group button')) as HTMLButtonElement[];
+const soundVol = document.getElementById('sound-vol') as HTMLInputElement;
+const queueCard = document.getElementById('queue-card')!;
+const queueCount = document.getElementById('queue-count')!;
+const queueList = document.getElementById('queue-list')!;
+const openAllParkedBtn = document.getElementById('open-all-parked')!;
+const clearParkedBtn = document.getElementById('clear-parked')!;
+
+const statBaps = document.getElementById('stat-baps')!;
+const statFocus = document.getElementById('stat-focus')!;
+const statPasses = document.getElementById('stat-passes')!;
+
+const catPreview = document.getElementById('popup-cat-preview')!;
+const stageCatTitle = document.getElementById('stage-cat-title')!;
+const catVibe = document.getElementById('popup-cat-vibe')!;
+const breedBtns = Array.from(document.querySelectorAll('#popup-breed-row button')) as HTMLButtonElement[];
+const personaBtns = Array.from(document.querySelectorAll('#popup-persona-row button')) as HTMLButtonElement[];
+const accRow = document.getElementById('popup-acc-row')!;
+
+const soundToggle = document.getElementById('sound-toggle') as HTMLInputElement;
+const lensToggle = document.getElementById('lens-toggle') as HTMLInputElement;
+const aiPill = document.getElementById('ai-pill')!;
+const aiPillText = document.getElementById('ai-pill-text')!;
+
+let snapshot: PurrBapSnapshot | null = null;
+let selectedStrictness: StrictnessLevel = 'balanced';
+let selectedBreed: CatBreed = 'calico';
+let selectedPersona: CatPersona = 'female';
+let selectedAccessory: CatAccessory = 'none';
+let selectedSound: SoundscapeType = 'off';
+let tickTimer: number | null = null;
+
+function switchTab(tab: 'focus' | 'companion'): void {
+  for (const btn of navTabs) {
+    btn.classList.toggle('active', btn.dataset.tab === tab);
+  }
+  panelFocus.classList.toggle('hidden', tab !== 'focus');
+  panelCompanion.classList.toggle('hidden', tab !== 'companion');
+}
+
+function renderPresets(): void {
+  const d = Number(durationInput.value);
+  for (const btn of presetBtns) {
+    btn.classList.toggle('active', Number(btn.dataset.dur) === d);
+  }
+}
+
+function renderCatViews(): void {
+  const breed = CAT_BREEDS[selectedBreed];
+  const persona = CAT_PERSONAS[selectedPersona];
+  const title = `${breed.name}, ${persona.name}`;
+
+  miniCatPreview.innerHTML = buildCatSvg(selectedBreed, selectedPersona, {
+    width: 48,
+    height: 44,
+    interactive: false,
+    accessory: selectedAccessory
+  });
+  miniCatName.textContent = title;
+  miniCatSub.textContent = breed.vibe;
+
+  for (const btn of breedBtns) btn.classList.toggle('active', btn.dataset.breed === selectedBreed);
+  for (const btn of personaBtns) btn.classList.toggle('active', btn.dataset.persona === selectedPersona);
+
+  catPreview.innerHTML = buildCatSvg(selectedBreed, selectedPersona, {
+    width: 92,
+    height: 84,
+    interactive: false,
+    accessory: selectedAccessory
+  });
+  stageCatTitle.textContent = title;
+  catVibe.textContent = `${breed.vibe}. ${persona.vibe}.`;
+
+  const unlocked = snapshot?.habit.unlockedAccessories ?? ['none'];
+  accRow.innerHTML = ACCESSORY_LIST.map((id) => {
+    const isUnlocked = unlocked.includes(id);
+    const active = selectedAccessory === id ? ' active' : '';
+    const locked = isUnlocked ? '' : ' locked';
+    const shortName = ACCESSORY_COSTS[id].label.replace('Study ', '').replace('Cozy ', '').replace('Scholar ', '').replace('Cool ', '');
+    return `<button type="button" class="${active}${locked}" data-acc="${id}" title="${escapeHtml(isUnlocked ? ACCESSORY_COSTS[id].label : `${ACCESSORY_COSTS[id].cost} treats`)}">${escapeHtml(shortName)}</button>`;
+  }).join('');
+
+  accRow.querySelectorAll('button').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const accessory = (btn as HTMLButtonElement).dataset.acc as CatAccessory;
+      const res = await send<{ ok: boolean }>({ type: 'UNLOCK_ACCESSORY', accessory });
+      if (res.ok) {
+        await refresh();
+      } else {
+        chrome.runtime.openOptionsPage();
+      }
+    });
+  });
+}
+
+function renderStrictness(): void {
+  for (const btn of strictnessBtns) btn.classList.toggle('active', btn.dataset.level === selectedStrictness);
+  strictnessHint.textContent = STRICTNESS_HINTS[selectedStrictness];
+}
+
+function renderSoundscape(): void {
+  for (const btn of soundBtns) btn.classList.toggle('active', btn.dataset.sound === selectedSound);
+}
+
+function renderQueue(): void {
+  if (!snapshot) return;
+  const items = snapshot.habit.parkedTabs;
+  queueCount.textContent = String(items.length);
+  if (items.length === 0) {
+    queueCard.classList.add('hidden');
+    return;
+  }
+  queueCard.classList.remove('hidden');
+  queueList.innerHTML = items
+    .map(
+      (item) => `
+      <div class="queue-item">
+        <span class="queue-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</span>
+        <button type="button" class="link-btn" data-open-id="${escapeHtml(item.id)}">Open</button>
+        <button type="button" class="link-btn muted-link" data-remove-id="${escapeHtml(item.id)}">Drop</button>
+      </div>`
+    )
+    .join('');
+
+  queueList.querySelectorAll('[data-open-id]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = (btn as HTMLButtonElement).dataset.openId;
+      if (!id) return;
+      await send({ type: 'OPEN_PARKED_TAB', id });
+      await refresh();
+    });
+  });
+
+  queueList.querySelectorAll('[data-remove-id]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = (btn as HTMLButtonElement).dataset.removeId;
+      if (!id) return;
+      await send({ type: 'REMOVE_PARKED_TAB', id });
+      await refresh();
+    });
+  });
+}
+
+function updateClock(): void {
+  if (!snapshot) return;
+  const { session } = snapshot;
+  const remaining =
+    session.pausedRemainingMs !== null
+      ? session.pausedRemainingMs
+      : session.endsAt !== null
+        ? session.endsAt - Date.now()
+        : 0;
+  sessionClock.textContent = formatClock(remaining);
+
+  const totalMs = (session.phase === 'break' ? session.breakMinutes : session.durationMinutes) * 60 * 1000;
+  const pct = totalMs > 0 ? Math.max(0, Math.min(1, remaining / totalMs)) : 0;
+  ringFill.style.strokeDasharray = String(RING_CIRCUMFERENCE);
+  ringFill.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - pct));
+  ringFill.classList.toggle('break', session.phase === 'break');
+}
+
+function render(): void {
+  if (!snapshot) return;
+  const { session, settings, stats, habit } = snapshot;
+
+  selectedStrictness = settings.strictness;
+  selectedBreed = settings.catBreed;
+  selectedPersona = settings.catPersona;
+  selectedAccessory = settings.catAccessory;
+  selectedSound = settings.soundscape;
+
+  treatCount.textContent = String(habit.treats);
+  statBaps.textContent = String(stats.tabsBapped);
+  statFocus.textContent = `${stats.focusMinutes}m`;
+  statPasses.textContent = String(stats.excusesGranted);
+
+  soundToggle.checked = settings.soundEnabled;
+  lensToggle.checked = settings.focusLensEnabled;
+  soundVol.value = String(settings.soundscapeVolume);
+
+  renderStrictness();
+  renderCatViews();
+  renderSoundscape();
+  renderQueue();
+
+  if (snapshot.geminiNanoAvailable && settings.geminiNanoEnabled) {
+    aiPillText.textContent = 'Gemini Nano ready';
+    aiPill.classList.add('ready');
+  } else if (settings.semanticAi.downloaded && settings.semanticAi.enabled) {
+    aiPillText.textContent = settings.semanticAi.status === 'ready' ? 'Local AI ready' : 'Local AI standby';
+    aiPill.classList.add('ready');
+  } else {
+    aiPillText.textContent = 'Local rules';
+    aiPill.classList.remove('ready');
+  }
+
+  if (session.phase === 'idle') {
+    headerStatus.textContent = 'Ready to focus';
+    idleView.classList.remove('hidden');
+    activeView.classList.add('hidden');
+    durationInput.value = String(settings.defaultDurationMinutes);
+    breakInput.value = String(settings.defaultBreakMinutes);
+    renderPresets();
+    if (session.goal && !goalInput.value) goalInput.value = session.goal;
+
+    if (snapshot.suggestedGoal && snapshot.suggestedGoal !== goalInput.value) {
+      suggestGoalBtn.textContent = `Use tab: ${snapshot.suggestedGoal}`;
+      suggestGoalBtn.classList.remove('hidden');
+    } else {
+      suggestGoalBtn.classList.add('hidden');
+    }
+
+    if (tickTimer !== null) {
+      clearInterval(tickTimer);
+      tickTimer = null;
+    }
+    return;
+  }
+
+  headerStatus.textContent =
+    session.phase === 'break'
+      ? 'Taking a break'
+      : session.pausedRemainingMs !== null
+        ? 'Session paused'
+        : 'Focus session active';
+
+  idleView.classList.add('hidden');
+  activeView.classList.remove('hidden');
+
+  phaseBadge.textContent =
+    session.phase === 'break' ? 'Break' : session.pausedRemainingMs !== null ? 'Paused' : 'Studying';
+  phaseBadge.classList.toggle('break', session.phase === 'break');
+  activeGoal.textContent = session.goal ? session.goal : 'Staying focused';
+  pauseBtn.textContent = session.pausedRemainingMs !== null ? 'Resume' : 'Pause';
+
+  updateClock();
+  if (tickTimer === null) {
+    tickTimer = window.setInterval(updateClock, 1000);
+  }
+}
+
+async function refresh(): Promise<void> {
+  snapshot = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
+  render();
+}
+
+for (const btn of navTabs) {
+  btn.addEventListener('click', () => switchTab((btn.dataset.tab as 'focus' | 'companion') || 'focus'));
+}
+
+jumpCompanionBtn.addEventListener('click', () => switchTab('companion'));
+openWardrobeLink.addEventListener('click', () => chrome.runtime.openOptionsPage());
+openOptionsBtn.addEventListener('click', () => chrome.runtime.openOptionsPage());
+
+for (const btn of presetBtns) {
+  btn.addEventListener('click', () => {
+    durationInput.value = btn.dataset.dur || '50';
+    breakInput.value = btn.dataset.brk || '10';
+    renderPresets();
+  });
+}
+
+durationInput.addEventListener('input', renderPresets);
+
+suggestGoalBtn.addEventListener('click', () => {
+  if (!snapshot?.suggestedGoal) return;
+  goalInput.value = snapshot.suggestedGoal;
+  suggestGoalBtn.classList.add('hidden');
+});
+
+for (const btn of strictnessBtns) {
+  btn.addEventListener('click', async () => {
+    const level = (btn.dataset.level as StrictnessLevel) || 'balanced';
+    selectedStrictness = level;
+    renderStrictness();
+    await send({ type: 'UPDATE_SETTINGS', patch: { strictness: level } });
+  });
+}
+
+for (const btn of breedBtns) {
+  btn.addEventListener('click', async () => {
+    selectedBreed = (btn.dataset.breed as CatBreed) || 'calico';
+    renderCatViews();
+    await send({ type: 'UPDATE_SETTINGS', patch: { catBreed: selectedBreed } });
+  });
+}
+
+for (const btn of personaBtns) {
+  btn.addEventListener('click', async () => {
+    selectedPersona = (btn.dataset.persona as CatPersona) || 'female';
+    renderCatViews();
+    await send({ type: 'UPDATE_SETTINGS', patch: { catPersona: selectedPersona } });
+  });
+}
+
+for (const btn of soundBtns) {
+  btn.addEventListener('click', async () => {
+    selectedSound = (btn.dataset.sound as SoundscapeType) || 'off';
+    renderSoundscape();
+    await send({
+      type: 'SET_SOUNDSCAPE',
+      soundscape: selectedSound,
+      volume: Number(soundVol.value)
+    });
+  });
+}
+
+soundVol.addEventListener('input', () => {
+  if (selectedSound === 'off') return;
+  void send({
+    type: 'SET_SOUNDSCAPE',
+    soundscape: selectedSound,
+    volume: Number(soundVol.value)
+  });
+});
+
+startBtn.addEventListener('click', async () => {
+  const goal = goalInput.value.trim();
+  const durationMinutes = Number(durationInput.value) || 50;
+  const breakMinutes = Number(breakInput.value) || 10;
+  await send({ type: 'START_SESSION', goal, durationMinutes, breakMinutes });
+  await refresh();
+});
+
+pauseBtn.addEventListener('click', async () => {
+  if (!snapshot) return;
+  await send({ type: snapshot.session.pausedRemainingMs !== null ? 'RESUME_SESSION' : 'PAUSE_SESSION' });
+  await refresh();
+});
+
+stopBtn.addEventListener('click', async () => {
+  await send({ type: 'STOP_SESSION' });
+  await refresh();
+});
+
+openAllParkedBtn.addEventListener('click', async () => {
+  await send({ type: 'OPEN_ALL_PARKED_TABS' });
+  await refresh();
+});
+
+clearParkedBtn.addEventListener('click', async () => {
+  await send({ type: 'CLEAR_PARKED_TABS' });
+  await refresh();
+});
+
+soundToggle.addEventListener('change', async () => {
+  await send({ type: 'UPDATE_SETTINGS', patch: { soundEnabled: soundToggle.checked } });
+});
+
+lensToggle.addEventListener('change', async () => {
+  await send({ type: 'UPDATE_SETTINGS', patch: { focusLensEnabled: lensToggle.checked } });
+});
+
+refresh();

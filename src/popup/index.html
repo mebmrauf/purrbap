@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PurrBap</title>
+    <link rel="stylesheet" href="./popup.css" />
+  </head>
+  <body>
+    <main class="app">
+      <!-- Top Header -->
+      <header class="header">
+        <div class="brand">
+          <img src="../icons/icon-32.png" alt="PurrBap logo" width="30" height="30" class="logo" />
+          <div class="brand-text">
+            <h1>PurrBap</h1>
+            <span class="brand-status" id="header-status">Ready to focus</span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span class="treat-pill" id="treat-pill" title="Earned focus treats">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10.8 8c-1.4 2.6-4.2 3.6-7.2 3.2L1.5 13V3l2.1 1.8C6.6 4.4 9.4 5.4 10.8 8z" fill="currentColor" opacity="0.22" />
+              <path d="M14.2 8c-1.5 2.7-4.5 3.6-7.8 3.2L4.2 12.8V3.2l2.2 1.6C9.7 4.4 12.7 5.3 14.2 8z" />
+              <circle cx="10.8" cy="7.4" r="0.7" fill="currentColor" stroke="none" />
+            </svg>
+            <span id="treat-count">0</span>
+          </span>
+          <button id="open-options" class="icon-btn" title="Settings" aria-label="Open settings">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="10" cy="10" r="2.6" />
+              <path d="M16.2 12.1a1.2 1.2 0 0 0 .24 1.32l.05.05a1.5 1.5 0 1 1-2.12 2.12l-.05-.05a1.2 1.2 0 0 0-1.32-.24 1.2 1.2 0 0 0-.73 1.1v.14a1.5 1.5 0 1 1-3 0v-.07a1.2 1.2 0 0 0-.79-1.1 1.2 1.2 0 0 0-1.32.24l-.05.05a1.5 1.5 0 1 1-2.12-2.12l.05-.05a1.2 1.2 0 0 0 .24-1.32 1.2 1.2 0 0 0-1.1-.73h-.14a1.5 1.5 0 1 1 0-3h.07a1.2 1.2 0 0 0 1.1-.79 1.2 1.2 0 0 0-.24-1.32l-.05-.05a1.5 1.5 0 1 1 2.12-2.12l.05.05a1.2 1.2 0 0 0 1.32.24h.06a1.2 1.2 0 0 0 .73-1.1v-.14a1.5 1.5 0 1 1 3 0v.07a1.2 1.2 0 0 0 .73 1.1 1.2 1.2 0 0 0 1.32-.24l.05-.05a1.5 1.5 0 1 1 2.12 2.12l-.05.05a1.2 1.2 0 0 0-.24 1.32v.06a1.2 1.2 0 0 0 1.1.73h.14a1.5 1.5 0 1 1 0 3h-.07a1.2 1.2 0 0 0-1.1.73z" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Clean 2-Tab Navigation -->
+      <nav class="nav-tabs" aria-label="Popup views">
+        <button type="button" class="nav-tab active" data-tab="focus">
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="5.5" /><polyline points="8 5 8 8 10.2 9.4" /></svg>
+          <span>Focus</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="companion">
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7L4 2.5l3 2.3h2l3-2.3L13 7c0 3.4-2.2 5.8-5 5.8S3 10.4 3 7z" /></svg>
+          <span>Companion</span>
+        </button>
+      </nav>
+
+      <!-- TAB 1: FOCUS (Fits cleanly without vertical scroll) -->
+      <div class="tab-panel" id="panel-focus">
+        <!-- Idle Setup View -->
+        <section class="card setup-card" id="idle-view">
+          <div class="mini-hero">
+            <div class="mini-cat" id="mini-cat-preview"></div>
+            <div class="mini-hero-copy">
+              <span class="mini-hero-title" id="mini-cat-name">Calico, Female</span>
+              <span class="mini-hero-sub" id="mini-cat-sub">Balanced and studious</span>
+            </div>
+            <button type="button" class="ghost-btn" id="jump-companion">Change</button>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="goal-input">Study goal</label>
+            <input
+              id="goal-input"
+              class="text-input"
+              type="text"
+              maxlength="100"
+              placeholder="e.g. Image classification notes"
+            />
+            <button type="button" id="suggest-goal-btn" class="suggest-chip hidden"></button>
+          </div>
+
+          <div class="time-row">
+            <div class="field-sm">
+              <label class="field-label" for="duration-input">Focus min</label>
+              <input id="duration-input" class="num-input" type="number" min="1" max="180" value="50" />
+            </div>
+            <div class="field-sm">
+              <label class="field-label" for="break-input">Break min</label>
+              <input id="break-input" class="num-input" type="number" min="1" max="60" value="10" />
+            </div>
+            <div class="presets" aria-label="Quick presets">
+              <button type="button" class="preset-btn" data-dur="25" data-brk="5">25</button>
+              <button type="button" class="preset-btn active" data-dur="50" data-brk="10">50</button>
+              <button type="button" class="preset-btn" data-dur="90" data-brk="15">90</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-inline">
+              <label class="field-label">Strictness</label>
+              <span class="hint-text" id="strictness-hint">Warn first, bap on repeat</span>
+            </div>
+            <div class="segmented" id="strictness-group">
+              <button type="button" data-level="chill">Chill</button>
+              <button type="button" data-level="balanced" class="active">Balanced</button>
+              <button type="button" data-level="strict">Strict</button>
+            </div>
+          </div>
+
+          <button id="start-btn" class="btn-primary">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor"><polygon points="4,2 14,8 4,14" /></svg>
+            <span>Start study session</span>
+          </button>
+        </section>
+
+        <!-- Active Session View -->
+        <section class="card active-card hidden" id="active-view">
+          <div class="active-ring-wrap">
+            <svg class="progress-ring" viewBox="0 0 100 100" width="96" height="96" aria-hidden="true">
+              <circle cx="50" cy="50" r="43" class="ring-track" />
+              <circle cx="50" cy="50" r="43" class="ring-fill" id="ring-fill" />
+            </svg>
+            <div class="ring-center">
+              <span class="badge" id="phase-badge">Studying</span>
+              <span class="clock" id="session-clock">50:00</span>
+            </div>
+          </div>
+          <p class="active-goal" id="active-goal">Focus session active</p>
+          <div class="btn-row">
+            <button id="pause-btn" class="btn-secondary">Pause</button>
+            <button id="stop-btn" class="btn-danger">End session</button>
+          </div>
+        </section>
+
+        <!-- Compact Ambient Sound Strip -->
+        <section class="card sound-card">
+          <div class="sound-top">
+            <span class="sound-label">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="2,6 5.5,6 9,3 9,13 5.5,10 2,10" /><path d="M11.6 5.4a3.8 3.8 0 0 1 0 5.2" /></svg>
+              <span>Ambient</span>
+            </span>
+            <input id="sound-vol" type="range" min="0" max="1" step="0.05" value="0.35" class="vol-slider" aria-label="Ambient volume" />
+          </div>
+          <div class="segmented segmented-4" id="soundscape-group">
+            <button type="button" data-sound="off" class="active">Off</button>
+            <button type="button" data-sound="rain">Rain</button>
+            <button type="button" data-sound="brown">Brown</button>
+            <button type="button" data-sound="breeze">Breeze</button>
+          </div>
+        </section>
+
+        <!-- Compact Break Queue (only shown when tabs are parked) -->
+        <section class="card queue-card hidden" id="queue-card">
+          <div class="queue-head">
+            <span class="field-label">Break queue (<span id="queue-count">0</span>)</span>
+            <div class="queue-actions">
+              <button type="button" id="open-all-parked" class="link-btn">Open all</button>
+              <button type="button" id="clear-parked" class="link-btn muted-link">Clear</button>
+            </div>
+          </div>
+          <div id="queue-list" class="queue-list"></div>
+        </section>
+
+        <!-- Clean Metrics Strip -->
+        <section class="metrics">
+          <div class="metric">
+            <span class="metric-val" id="stat-baps">0</span>
+            <span class="metric-lbl">Bapped</span>
+          </div>
+          <div class="metric-divider"></div>
+          <div class="metric">
+            <span class="metric-val" id="stat-focus">0m</span>
+            <span class="metric-lbl">Focused</span>
+          </div>
+          <div class="metric-divider"></div>
+          <div class="metric">
+            <span class="metric-val" id="stat-passes">0</span>
+            <span class="metric-lbl">Passes</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 2: COMPANION PICKER -->
+      <div class="tab-panel hidden" id="panel-companion">
+        <section class="card companion-card">
+          <div class="stage-box">
+            <div id="popup-cat-preview" class="stage-cat" aria-label="Selected cat preview"></div>
+            <div class="stage-meta">
+              <strong id="stage-cat-title">Calico, Female</strong>
+              <span id="popup-cat-vibe">Balanced and studious. Daisy pin and soft ribbon bow.</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Breed</label>
+            <div class="pill-grid pill-grid-3" id="popup-breed-row">
+              <button type="button" data-breed="calico">Calico</button>
+              <button type="button" data-breed="persian">Persian</button>
+              <button type="button" data-breed="deshi">Deshi</button>
+              <button type="button" data-breed="tuxedo">Tuxedo</button>
+              <button type="button" data-breed="orange">Orange</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Persona</label>
+            <div class="segmented" id="popup-persona-row">
+              <button type="button" data-persona="female">Female</button>
+              <button type="button" data-persona="male">Male</button>
+              <button type="button" data-persona="classic">Classic</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-inline">
+              <label class="field-label">Accessory</label>
+              <button type="button" id="open-wardrobe-link" class="link-btn">Full wardrobe</button>
+            </div>
+            <div class="pill-grid pill-grid-3" id="popup-acc-row"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Minimal Footer -->
+      <footer class="footer">
+        <div class="footer-toggles">
+          <label class="switch-label">
+            <input type="checkbox" id="sound-toggle" />
+            <span>SFX</span>
+          </label>
+          <label class="switch-label">
+            <input type="checkbox" id="lens-toggle" />
+            <span>Focus lens</span>
+          </label>
+        </div>
+        <span class="engine-pill" id="ai-pill">
+          <span class="engine-dot"></span>
+          <span id="ai-pill-text">Local rules</span>
+        </span>
+      </footer>
+    </main>
+    <script type="module" src="./popup.ts"></script>
+  </body>
+</html>

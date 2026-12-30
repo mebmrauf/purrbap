@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PurrBap Focus Tab</title>
+    <link rel="stylesheet" href="./newtab.css" />
+  </head>
+  <body>
+    <main class="page">
+      <div class="top-bar">
+        <div class="brand">
+          <img src="../icons/icon-32.png" alt="PurrBap" width="24" height="24" class="logo" />
+          <span>PurrBap Focus Tab</span>
+        </div>
+        <div class="timer-chip" id="nt-timer">Idle</div>
+      </div>
+
+      <section class="center">
+        <div class="cat-wrap" id="nt-cat" data-typing="false"></div>
+        <p class="goal-line" id="nt-goal">Start a study session from the PurrBap toolbar icon.</p>
+
+        <form id="nt-search-form" class="search-box">
+          <svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><line x1="12.2" y1="12.2" x2="16" y2="16"/></svg>
+          <input id="nt-search-input" type="text" placeholder="Search the web or type a study topic" autocomplete="off" />
+          <button type="submit" class="go-btn">Go</button>
+        </form>
+
+        <div class="queue-wrap hidden" id="nt-queue-wrap">
+          <span class="queue-label">Parked for break</span>
+          <div class="queue-chips" id="nt-queue-chips"></div>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <span id="nt-stats">0 tabs bapped today</span>
+        <button id="nt-open-settings" class="link-btn">Settings</button>
+      </footer>
+    </main>
+    <script type="module" src="./newtab.ts"></script>
+  </body>
+</html>
