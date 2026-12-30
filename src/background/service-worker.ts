@@ -97,7 +97,8 @@ function buildBaseOverlay(
     pausedRemainingMs: session.pausedRemainingMs,
     minimized: settings.catMinimized,
     position: settings.catPosition,
-    soundEnabled: settings.soundEnabled
+    soundEnabled: settings.soundEnabled,
+    typingSound: settings.typingSound
   };
 }
 

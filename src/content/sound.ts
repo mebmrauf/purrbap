@@ -1,3 +1,5 @@
+import type { TypingSoundStyle } from '../shared/types';
+
 let audioCtx: AudioContext | null = null;
 
 function getCtx(): AudioContext | null {
@@ -74,15 +76,78 @@ function getClickNoiseBuffer(ctx: AudioContext): AudioBuffer {
   return buf;
 }
 
-export function playKeyTap(enabled: boolean): void {
-  if (!enabled) return;
+const KALIMBA_NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+let kalimbaIdx = 0;
+
+export function playKeyTap(enabled: boolean, style: TypingSoundStyle = 'thock'): void {
+  if (!enabled || style === 'off') return;
   const ctx = getCtx();
   if (!ctx) return;
 
   const now = ctx.currentTime;
   const pitchJitter = 0.9 + Math.random() * 0.22;
 
-  // Crisp subtle keycap click (bandpass noise burst)
+  if (style === 'marimba') {
+    // Gentle pentatonic kalimba/marimba pluck
+    const freq = KALIMBA_NOTES[kalimbaIdx % KALIMBA_NOTES.length];
+    kalimbaIdx = (kalimbaIdx + 1 + (Math.random() > 0.65 ? 1 : 0)) % KALIMBA_NOTES.length;
+
+    const fund = ctx.createOscillator();
+    const fundGain = ctx.createGain();
+    fund.type = 'sine';
+    fund.frequency.setValueAtTime(freq, now);
+    fundGain.gain.setValueAtTime(0.001, now);
+    fundGain.gain.linearRampToValueAtTime(0.075, now + 0.008);
+    fundGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    fund.connect(fundGain);
+    fundGain.connect(ctx.destination);
+    fund.start(now);
+    fund.stop(now + 0.22);
+
+    const over = ctx.createOscillator();
+    const overGain = ctx.createGain();
+    over.type = 'triangle';
+    over.frequency.setValueAtTime(freq * 2, now);
+    overGain.gain.setValueAtTime(0.018, now);
+    overGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    over.connect(overGain);
+    overGain.connect(ctx.destination);
+    over.start(now);
+    over.stop(now + 0.07);
+    return;
+  }
+
+  if (style === 'typewriter') {
+    // Crisp vintage typewriter snap + faint metallic tine overtone
+    const snap = ctx.createBufferSource();
+    snap.buffer = getClickNoiseBuffer(ctx);
+    const snapFilter = ctx.createBiquadFilter();
+    snapFilter.type = 'bandpass';
+    snapFilter.frequency.setValueAtTime(3400 * pitchJitter, now);
+    snapFilter.Q.setValueAtTime(2.6, now);
+    const snapGain = ctx.createGain();
+    snapGain.gain.setValueAtTime(0.11, now);
+    snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+    snap.connect(snapFilter);
+    snapFilter.connect(snapGain);
+    snapGain.connect(ctx.destination);
+    snap.start(now);
+
+    const tine = ctx.createOscillator();
+    const tineGain = ctx.createGain();
+    tine.type = 'triangle';
+    tine.frequency.setValueAtTime(1180 * pitchJitter, now);
+    tine.frequency.exponentialRampToValueAtTime(760, now + 0.025);
+    tineGain.gain.setValueAtTime(0.032, now);
+    tineGain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+    tine.connect(tineGain);
+    tineGain.connect(ctx.destination);
+    tine.start(now);
+    tine.stop(now + 0.032);
+    return;
+  }
+
+  // Classic crisp subtle keycap click (bandpass noise burst)
   const noise = ctx.createBufferSource();
   noise.buffer = getClickNoiseBuffer(ctx);
   const filter = ctx.createBiquadFilter();

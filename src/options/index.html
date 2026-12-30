@@ -47,6 +47,46 @@
       </section>
 
       <section class="card">
+        <h2>Sound & Atmosphere</h2>
+        <p class="desc">Keep the popup calm and tune your typing clicks and soothing background audio here.</p>
+        <div class="checks" style="margin:12px 0;">
+          <label class="toggle">
+            <input type="checkbox" id="sound-enabled" />
+            <span>Enable subtle synthesized sound effects</span>
+          </label>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="label" for="typing-sound-select">Typing sound style</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <select id="typing-sound-select" class="input">
+                <option value="thock">Classic Thock (warm mechanical)</option>
+                <option value="typewriter">Vintage Typewriter (crisp snap)</option>
+                <option value="marimba">Soft Kalimba (pentatonic pluck)</option>
+                <option value="off">Silent (animation only)</option>
+              </select>
+              <button type="button" id="preview-typing-btn" class="btn-secondary" style="white-space:nowrap;">Preview</button>
+            </div>
+          </div>
+          <div>
+            <label class="label" for="soundscape-select">Soothing background sound</label>
+            <select id="soundscape-select" class="input">
+              <option value="off">Off</option>
+              <option value="rain">Soft Rain</option>
+              <option value="brown">Warm Brown Noise</option>
+              <option value="breeze">Gentle Breeze</option>
+              <option value="fireplace">Cozy Fireplace</option>
+              <option value="night">Warm Night Crickets</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:12px;display:flex;align-items:center;gap:12px;">
+          <label class="label" for="soundscape-vol" style="margin:0;white-space:nowrap;">Background volume</label>
+          <input id="soundscape-vol" type="range" min="0" max="1" step="0.05" value="0.35" style="flex:1;accent-color:var(--accent);" />
+        </div>
+      </section>
+
+      <section class="card">
         <h2>On-Device Intelligence</h2>
         <p class="desc" id="nano-status-text">Checking built-in browser AI (Gemini Nano)...</p>
         <div class="checks" style="margin:10px 0 14px;">
@@ -137,10 +177,6 @@
         </div>
 
         <div class="checks">
-          <label class="toggle">
-            <input type="checkbox" id="sound-enabled" />
-            <span>Enable subtle synthesized sound effects</span>
-          </label>
           <label class="toggle">
             <input type="checkbox" id="respect-pinned" />
             <span>Redirect pinned tabs instead of closing them</span>

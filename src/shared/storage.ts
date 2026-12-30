@@ -26,9 +26,20 @@ export async function loadSettings(): Promise<Settings> {
   const defaults = createDefaultSettings();
   const rawSound = stored?.soundscape as string | undefined;
   const soundscape =
-    rawSound === 'rain' || rawSound === 'brown' || rawSound === 'breeze' || rawSound === 'off'
+    rawSound === 'rain' ||
+    rawSound === 'brown' ||
+    rawSound === 'breeze' ||
+    rawSound === 'fireplace' ||
+    rawSound === 'night' ||
+    rawSound === 'off'
       ? rawSound
       : 'off';
+
+  const rawTyping = stored?.typingSound as string | undefined;
+  const typingSound =
+    rawTyping === 'thock' || rawTyping === 'typewriter' || rawTyping === 'marimba' || rawTyping === 'off'
+      ? rawTyping
+      : 'thock';
 
   const rawVersion = typeof stored?.settingsVersion === 'number' ? stored.settingsVersion : 1;
   const needsCompanionMigration = rawVersion < SETTINGS_VERSION;
@@ -40,6 +51,7 @@ export async function loadSettings(): Promise<Settings> {
     showWhenIdle: needsCompanionMigration ? true : (stored?.showWhenIdle ?? defaults.showWhenIdle),
     wellnessNudgesEnabled: stored?.wellnessNudgesEnabled ?? defaults.wellnessNudgesEnabled,
     soundscape,
+    typingSound,
     catPosition: {
       ...defaults.catPosition,
       ...(stored?.catPosition ?? {})

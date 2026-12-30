@@ -97,8 +97,9 @@ const phaseBadge = document.getElementById('phase-badge')!;
 const sessionClock = document.getElementById('session-clock')!;
 const activeGoal = document.getElementById('active-goal')!;
 
-const soundBtns = Array.from(document.querySelectorAll('#soundscape-group button')) as HTMLButtonElement[];
+const soundSelect = document.getElementById('soundscape-select') as HTMLSelectElement;
 const soundVol = document.getElementById('sound-vol') as HTMLInputElement;
+const openSoundSettingsBtn = document.getElementById('open-sound-settings')!;
 const queueCard = document.getElementById('queue-card')!;
 const queueCount = document.getElementById('queue-count')!;
 const queueList = document.getElementById('queue-list')!;
@@ -264,7 +265,7 @@ function renderStrictness(): void {
 }
 
 function renderSoundscape(): void {
-  for (const btn of soundBtns) btn.classList.toggle('active', btn.dataset.sound === selectedSound);
+  soundSelect.value = selectedSound;
 }
 
 function renderQueue(): void {
@@ -518,17 +519,17 @@ popupCatName.addEventListener('change', async () => {
   await send({ type: 'UPDATE_SETTINGS', patch: { catName: clean } });
 });
 
-for (const btn of soundBtns) {
-  btn.addEventListener('click', async () => {
-    selectedSound = (btn.dataset.sound as SoundscapeType) || 'off';
-    renderSoundscape();
-    await send({
-      type: 'SET_SOUNDSCAPE',
-      soundscape: selectedSound,
-      volume: Number(soundVol.value)
-    });
+openSoundSettingsBtn.addEventListener('click', () => chrome.runtime.openOptionsPage());
+
+soundSelect.addEventListener('change', async () => {
+  selectedSound = (soundSelect.value as SoundscapeType) || 'off';
+  renderSoundscape();
+  await send({
+    type: 'SET_SOUNDSCAPE',
+    soundscape: selectedSound,
+    volume: Number(soundVol.value)
   });
-}
+});
 
 soundVol.addEventListener('input', () => {
   if (selectedSound === 'off') return;

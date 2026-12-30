@@ -249,7 +249,8 @@ if (!win.__purrbapLoaded) {
       pausedRemainingMs: snap.session.pausedRemainingMs,
       minimized: snap.settings.catMinimized,
       position: snap.settings.catPosition,
-      soundEnabled: snap.settings.soundEnabled
+      soundEnabled: snap.settings.soundEnabled,
+      typingSound: snap.settings.typingSound
     });
   });
 
