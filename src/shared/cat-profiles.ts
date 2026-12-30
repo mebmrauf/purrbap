@@ -395,8 +395,12 @@ export function buildCatSvg(
         <text x="159" y="29" font-size="10">z</text>
       </g>`
     : `
-      <ellipse cx="89" cy="162" rx="9" ry="7" fill="${pawColor}" stroke="${b.outline}" stroke-width="2.1"/>
-      <ellipse cx="129" cy="162" rx="9" ry="7" fill="${pawColor}" stroke="${b.outline}" stroke-width="2.1"/>`;
+      <g class="pb-partner-paws">
+        <ellipse cx="89" cy="164" rx="10" ry="7.5" fill="${pawColor}" stroke="${b.outline}" stroke-width="2.1"/>
+        <circle cx="89" cy="165.5" r="2.3" fill="${b.pawPad}" opacity="0.72"/>
+        <ellipse cx="129" cy="164" rx="10" ry="7.5" fill="${pawColor}" stroke="${b.outline}" stroke-width="2.1"/>
+        <circle cx="129" cy="165.5" r="2.3" fill="${b.pawPad}" opacity="0.72"/>
+      </g>`;
 
   return `
 <svg class="pb-cat-svg" data-breed="${b.id}" data-persona="${p.id}" viewBox="0 0 220 200" width="${w}" height="${h}" aria-label="PurrBap ${b.name} ${p.name} cat" xmlns="http://www.w3.org/2000/svg">
@@ -404,7 +408,7 @@ export function buildCatSvg(
   ${tailMarkup}
 
   <g class="pb-body">
-    <path d="M74 114 C64 134, 62 158, 72 168 L146 168 C156 158, 154 134, 144 114 Z" fill="${b.baseFur}" stroke="${b.outline}" stroke-width="2.3" stroke-linejoin="round"/>
+    <path d="M74 114 C64 134, 62 158, 72 168 Q109 175 146 168 C156 158, 154 134, 144 114 Z" fill="${b.baseFur}" stroke="${b.outline}" stroke-width="2.3" stroke-linejoin="round"/>
     ${bodyMarkings}
     ${neckAccessory}
     ${accessoryNeckMarkup}

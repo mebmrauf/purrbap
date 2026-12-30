@@ -12,6 +12,10 @@ export type TypingSoundStyle = 'thock' | 'typewriter' | 'marimba' | 'off';
 
 export type SearchEngine = 'duckduckgo' | 'brave' | 'bing' | 'google';
 
+export type RoomTheme = 'study' | 'sunny' | 'rainy' | 'moonlit' | 'garden' | 'booknook';
+
+export type RoomProp = 'window' | 'plant' | 'lamp' | 'books' | 'rug' | 'garland';
+
 export type UserFeeling = 'good' | 'tired' | 'stressed' | 'low';
 
 export type ToyType = 'yarn' | 'butterfly' | 'feather';
@@ -167,6 +171,9 @@ export interface Settings {
   soundscape: SoundscapeType;
   soundscapeVolume: number;
   searchEngine: SearchEngine;
+  roomTheme: RoomTheme;
+  roomProps: RoomProp[];
+  showRoomOnPages: boolean;
   customAllowHosts: string[];
   customBlockHosts: string[];
   defaultDurationMinutes: number;
@@ -240,6 +247,9 @@ export interface OverlayPushMessage {
   sfxVolume?: number;
   typingSound: TypingSoundStyle;
   soundscape: SoundscapeType;
+  roomTheme?: RoomTheme;
+  roomProps?: RoomProp[];
+  showRoomOnPages?: boolean;
   activeToy?: ToyType;
   warning?: {
     reason: string;

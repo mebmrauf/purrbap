@@ -125,6 +125,7 @@ const personaBtns = Array.from(document.querySelectorAll('#popup-persona-row but
 const langBtns = Array.from(document.querySelectorAll('#popup-lang-row button')) as HTMLButtonElement[];
 const toyBtns = Array.from(document.querySelectorAll('#popup-toy-row button')) as HTMLButtonElement[];
 const popupPartnerToggle = document.getElementById('popup-partner-toggle') as HTMLInputElement;
+const popupRoomToggle = document.getElementById('popup-room-toggle') as HTMLInputElement;
 const popupCatName = document.getElementById('popup-cat-name') as HTMLInputElement;
 const popupBondLabel = document.getElementById('popup-bond-label')!;
 const accRow = document.getElementById('popup-acc-row')!;
@@ -132,6 +133,7 @@ const accRow = document.getElementById('popup-acc-row')!;
 const soundToggle = document.getElementById('sound-toggle') as HTMLInputElement;
 const quietToggle = document.getElementById('quiet-toggle') as HTMLInputElement;
 const lensToggle = document.getElementById('lens-toggle') as HTMLInputElement;
+const roomToggle = document.getElementById('room-toggle') as HTMLInputElement;
 const playHighfiveBtn = document.getElementById('play-highfive-btn')!;
 const playPeekabooBtn = document.getElementById('play-peekaboo-btn')!;
 const playBubblesBtn = document.getElementById('play-bubbles-btn')!;
@@ -436,6 +438,9 @@ function render(): void {
   soundToggle.checked = settings.soundEnabled;
   quietToggle.checked = Boolean(settings.quietMode);
   lensToggle.checked = settings.focusLensEnabled;
+  const roomOn = settings.showRoomOnPages !== false;
+  roomToggle.checked = roomOn;
+  popupRoomToggle.checked = roomOn;
   popupPartnerToggle.checked = settings.partnerCatEnabled;
 
   renderStrictness();
@@ -681,6 +686,18 @@ popupPartnerToggle.addEventListener('change', async () => {
   await refresh();
 });
 
+async function setShowRoomOnPages(enabled: boolean): Promise<void> {
+  if (snapshot) snapshot.settings.showRoomOnPages = enabled;
+  roomToggle.checked = enabled;
+  popupRoomToggle.checked = enabled;
+  await send({ type: 'UPDATE_SETTINGS', patch: { showRoomOnPages: enabled } });
+  showHomeFeedback(enabled ? 'Mini room shown on web pages.' : 'Mini room hidden on web pages.');
+}
+
+popupRoomToggle.addEventListener('change', () => {
+  void setShowRoomOnPages(popupRoomToggle.checked);
+});
+
 homeQuickFocusBtn.addEventListener('click', async () => {
   await send({
     type: 'START_SESSION',
@@ -864,6 +881,10 @@ quietToggle.addEventListener('change', async () => {
 
 lensToggle.addEventListener('change', async () => {
   await send({ type: 'UPDATE_SETTINGS', patch: { focusLensEnabled: lensToggle.checked } });
+});
+
+roomToggle.addEventListener('change', () => {
+  void setShowRoomOnPages(roomToggle.checked);
 });
 
 refresh();

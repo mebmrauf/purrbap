@@ -4,7 +4,8 @@ import { buildWhiskerLetter, getBondInfo } from '../shared/companion';
 import { ACCESSORY_COSTS } from '../shared/constants';
 import { escapeHtml } from '../shared/format';
 import { normalizeHost } from '../shared/hash';
-import type { CatAccessory, CatBreed, CatPersona, CompanionLang, HabitData, PurrBapSnapshot, RuntimeRequest, SearchEngine, Settings, SoundscapeType, TypingSoundStyle } from '../shared/types';
+import { ROOM_PROPS, ROOM_PROP_LIST, ROOM_THEMES, ROOM_THEME_LIST, buildRoomDioramaSvg } from '../shared/room-themes';
+import type { CatAccessory, CatBreed, CatPersona, CompanionLang, HabitData, PurrBapSnapshot, RoomProp, RoomTheme, RuntimeRequest, SearchEngine, Settings, SoundscapeType, TypingSoundStyle } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
@@ -54,6 +55,10 @@ const testResult = document.getElementById('test-result')!;
 const personaPicker = document.getElementById('persona-picker')!;
 const breedPicker = document.getElementById('breed-picker')!;
 const wardrobePicker = document.getElementById('wardrobe-picker')!;
+const roomPreviewBox = document.getElementById('room-preview-box')!;
+const roomThemePicker = document.getElementById('room-theme-picker')!;
+const roomPropsPicker = document.getElementById('room-props-picker')!;
+const showRoomOnPages = document.getElementById('show-room-on-pages') as HTMLInputElement;
 const optionsTreats = document.getElementById('options-treats')!;
 const wardrobeMsg = document.getElementById('wardrobe-msg')!;
 const nanoStatusText = document.getElementById('nano-status-text')!;
@@ -79,6 +84,52 @@ let pollTimer: number | null = null;
 
 const CHECK_ICON = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3.5 8.5 6.5 11.5 12.5 5"/></svg>`;
 const LOCK_ICON = `<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7" width="9" height="6.5" rx="1.6"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`;
+
+function renderRoomStudio(settings: Settings): void {
+  const theme = settings.roomTheme ?? 'study';
+  const props = settings.roomProps ?? ['window', 'plant', 'lamp', 'rug'];
+  const prof = ROOM_THEMES[theme] ?? ROOM_THEMES.study;
+  roomPreviewBox.style.background = `radial-gradient(circle at 50% 35%, ${prof.bgTop}, ${prof.bgBottom})`;
+  roomPreviewBox.innerHTML = buildRoomDioramaSvg(theme, props);
+
+  roomThemePicker.innerHTML = ROOM_THEME_LIST.map((id) => {
+    const t = ROOM_THEMES[id];
+    const active = id === theme;
+    return `<button type="button" class="room-theme-btn${active ? ' active' : ''}" aria-pressed="${active}" data-room-theme="${id}">
+      <span class="room-swatch" style="background:${t.wallColor};border-color:${t.accent};"></span>
+      <span>${escapeHtml(t.name)}</span>
+    </button>`;
+  }).join('');
+
+  roomThemePicker.querySelectorAll('button').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!currentSettings) return;
+      const nextTheme = (btn as HTMLButtonElement).dataset.roomTheme as RoomTheme;
+      currentSettings.roomTheme = nextTheme;
+      renderRoomStudio(currentSettings);
+      await patchSettings({ roomTheme: nextTheme }, `Room theme: ${ROOM_THEMES[nextTheme].name}`);
+    });
+  });
+
+  roomPropsPicker.innerHTML = ROOM_PROP_LIST.map((id) => {
+    const checked = props.includes(id) ? ' checked' : '';
+    return `<label class="toggle"><input type="checkbox" data-room-prop="${id}"${checked}/><span>${escapeHtml(ROOM_PROPS[id].label)}</span></label>`;
+  }).join('');
+
+  roomPropsPicker.querySelectorAll('input[type="checkbox"]').forEach((input) => {
+    input.addEventListener('change', async () => {
+      if (!currentSettings) return;
+      const propId = (input as HTMLInputElement).dataset.roomProp as RoomProp;
+      const nextSet = new Set<RoomProp>(currentSettings.roomProps ?? ['window', 'plant', 'lamp', 'rug']);
+      if ((input as HTMLInputElement).checked) nextSet.add(propId);
+      else nextSet.delete(propId);
+      const nextProps = Array.from(nextSet);
+      currentSettings.roomProps = nextProps;
+      renderRoomStudio(currentSettings);
+      await patchSettings({ roomProps: nextProps }, 'Room props updated');
+    });
+  });
+}
 
 function renderWardrobe(settings: Settings, habit: HabitData): void {
   const bond = getBondInfo(habit.bondXp);
@@ -380,6 +431,7 @@ async function loadAll(): Promise<void> {
   wellnessNudges.checked = snap.settings.wellnessNudgesEnabled;
   partnerCat.checked = snap.settings.partnerCatEnabled;
   roamingCat.checked = snap.settings.roamingEnabled;
+  showRoomOnPages.checked = snap.settings.showRoomOnPages !== false;
   autoPauseBlur.checked = snap.settings.autoPauseOnBlur;
   catNameInput.value = snap.settings.catName;
   companionLangSelect.value = snap.settings.companionLang;
@@ -390,6 +442,7 @@ async function loadAll(): Promise<void> {
     : 'Built-in browser AI is not available on this browser or device. Using fast local heuristics and optional fallback model.';
   renderCatStudio(snap.settings);
   renderWardrobe(snap.settings, snap.habit);
+  renderRoomStudio(snap.settings);
   renderAi(snap.settings);
   renderStats(snap);
   renderHeatmap(snap.habit);
@@ -541,6 +594,9 @@ partnerCat.addEventListener('change', () => {
 });
 roamingCat.addEventListener('change', () => {
   void patchSettings({ roamingEnabled: roamingCat.checked }, 'Roaming motion updated');
+});
+showRoomOnPages.addEventListener('change', () => {
+  void patchSettings({ showRoomOnPages: showRoomOnPages.checked }, showRoomOnPages.checked ? 'Mini room shown on web pages' : 'Mini room hidden on web pages');
 });
 autoPauseBlur.addEventListener('change', () => {
   void patchSettings({ autoPauseOnBlur: autoPauseBlur.checked }, 'Auto-pause updated');

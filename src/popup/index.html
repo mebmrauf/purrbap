@@ -358,10 +358,14 @@
             </div>
           </div>
 
-          <div class="field" style="margin-bottom:4px;">
+          <div class="field toggle-pair" style="margin-bottom:4px;">
             <label class="switch-label" style="font-size:11px;color:var(--ink);">
               <input type="checkbox" id="popup-partner-toggle" />
               <span>Show partner cat</span>
+            </label>
+            <label class="switch-label" style="font-size:11px;color:var(--ink);">
+              <input type="checkbox" id="popup-room-toggle" />
+              <span>Show mini room</span>
             </label>
           </div>
 
@@ -378,17 +382,21 @@
       <!-- Minimal Footer -->
       <footer class="footer">
         <div class="footer-toggles">
-          <label class="switch-label">
+          <label class="switch-label" title="Sound effects">
             <input type="checkbox" id="sound-toggle" />
             <span>SFX</span>
           </label>
-          <label class="switch-label">
+          <label class="switch-label" title="Mute all audio">
             <input type="checkbox" id="quiet-toggle" />
             <span>Quiet</span>
           </label>
-          <label class="switch-label">
+          <label class="switch-label" title="Focus Lens dimming">
             <input type="checkbox" id="lens-toggle" />
             <span>Lens</span>
+          </label>
+          <label class="switch-label" title="Show mini room backdrop on web pages">
+            <input type="checkbox" id="room-toggle" />
+            <span>Room</span>
           </label>
         </div>
         <span class="engine-pill" id="ai-pill">

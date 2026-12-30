@@ -32,6 +32,8 @@ import type {
   OverlayPushMessage,
   PageMeta,
   PurrBapSnapshot,
+  RoomProp,
+  RoomTheme,
   RuntimeRequest,
   SearchEngine,
   SessionState,
@@ -96,6 +98,8 @@ const VALID_STRICTNESS = new Set(['chill', 'balanced', 'strict']);
 const VALID_SOUNDSCAPES = new Set(['off', 'rain', 'brown', 'breeze', 'fireplace', 'night']);
 const VALID_TYPING_SOUNDS = new Set(['thock', 'typewriter', 'marimba', 'off']);
 const VALID_SEARCH_ENGINES = new Set<SearchEngine>(['duckduckgo', 'brave', 'bing', 'google']);
+const VALID_ROOM_THEMES = new Set<RoomTheme>(['study', 'sunny', 'rainy', 'moonlit', 'garden', 'booknook']);
+const VALID_ROOM_PROPS = new Set<RoomProp>(['window', 'plant', 'lamp', 'books', 'rug', 'garland']);
 const VALID_TOYS = new Set<ToyType>(['yarn', 'butterfly', 'feather']);
 const VALID_FEELINGS = new Set(['good', 'tired', 'stressed', 'low']);
 
@@ -164,6 +168,9 @@ function buildBaseOverlay(
     sfxVolume: settings.sfxVolume,
     typingSound: settings.typingSound,
     soundscape: settings.soundscape,
+    roomTheme: settings.roomTheme,
+    roomProps: settings.roomProps,
+    showRoomOnPages: settings.showRoomOnPages,
     activeToy
   };
 }
@@ -224,6 +231,7 @@ function sanitizeSettingsPatch(rawPatch: unknown): Partial<Settings> {
   if (typeof p.typingSound === 'string' && VALID_TYPING_SOUNDS.has(p.typingSound)) {
     out.typingSound = p.typingSound as Settings['typingSound'];
   }
+  if (typeof p.showRoomOnPages === 'boolean') out.showRoomOnPages = p.showRoomOnPages;
   if (typeof p.showWhenIdle === 'boolean') out.showWhenIdle = p.showWhenIdle;
   if (typeof p.wellnessNudgesEnabled === 'boolean') out.wellnessNudgesEnabled = p.wellnessNudgesEnabled;
   if (typeof p.partnerCatEnabled === 'boolean') out.partnerCatEnabled = p.partnerCatEnabled;
@@ -254,6 +262,14 @@ function sanitizeSettingsPatch(rawPatch: unknown): Partial<Settings> {
   }
   if (typeof p.searchEngine === 'string' && VALID_SEARCH_ENGINES.has(p.searchEngine as SearchEngine)) {
     out.searchEngine = p.searchEngine as SearchEngine;
+  }
+  if (typeof p.roomTheme === 'string' && VALID_ROOM_THEMES.has(p.roomTheme as RoomTheme)) {
+    out.roomTheme = p.roomTheme as RoomTheme;
+  }
+  if (Array.isArray(p.roomProps)) {
+    out.roomProps = Array.from(
+      new Set(p.roomProps.filter((x): x is RoomProp => typeof x === 'string' && VALID_ROOM_PROPS.has(x as RoomProp)))
+    );
   }
   if (Array.isArray(p.customAllowHosts)) {
     out.customAllowHosts = Array.from(

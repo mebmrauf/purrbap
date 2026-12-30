@@ -11,7 +11,7 @@ import {
   weekStartKey
 } from './constants';
 import { clampInt, isSafeHttpUrl, sanitizeNonNegInt } from './format';
-import type { CatAccessory, DailyStats, HabitData, ParkedTab, SearchEngine, SessionState, Settings } from './types';
+import type { CatAccessory, DailyStats, HabitData, ParkedTab, RoomProp, RoomTheme, SearchEngine, SessionState, Settings } from './types';
 
 // Per-key promise queue to prevent concurrent read-modify-write clobbering
 const keyLocks = new Map<string, Promise<unknown>>();
@@ -29,6 +29,8 @@ function withKeyLock<T>(key: string, task: () => Promise<T>): Promise<T> {
 
 const VALID_ACCESSORIES = new Set(Object.keys(ACCESSORY_COSTS) as CatAccessory[]);
 const VALID_SEARCH_ENGINES = new Set<SearchEngine>(['duckduckgo', 'brave', 'bing', 'google']);
+const VALID_ROOM_THEMES = new Set<RoomTheme>(['study', 'sunny', 'rainy', 'moonlit', 'garden', 'booknook']);
+const VALID_ROOM_PROPS = new Set<RoomProp>(['window', 'plant', 'lamp', 'books', 'rug', 'garland']);
 
 function sanitizeParkedTabs(raw: unknown): ParkedTab[] {
   if (!Array.isArray(raw)) return [];
@@ -106,6 +108,13 @@ export async function loadSettings(): Promise<Settings> {
   const rawSearch = stored?.searchEngine as SearchEngine | undefined;
   const searchEngine: SearchEngine = rawSearch && VALID_SEARCH_ENGINES.has(rawSearch) ? rawSearch : defaults.searchEngine;
 
+  const rawRoomTheme = stored?.roomTheme as RoomTheme | undefined;
+  const roomTheme: RoomTheme = rawRoomTheme && VALID_ROOM_THEMES.has(rawRoomTheme) ? rawRoomTheme : defaults.roomTheme;
+
+  const roomProps: RoomProp[] = Array.isArray(stored?.roomProps)
+    ? Array.from(new Set(stored.roomProps.filter((p): p is RoomProp => typeof p === 'string' && VALID_ROOM_PROPS.has(p as RoomProp))))
+    : defaults.roomProps;
+
   const rawVersion = typeof stored?.settingsVersion === 'number' && Number.isFinite(stored.settingsVersion)
     ? stored.settingsVersion
     : 1;
@@ -139,6 +148,9 @@ export async function loadSettings(): Promise<Settings> {
         : defaults.soundscapeVolume,
     typingSound,
     searchEngine,
+    roomTheme,
+    roomProps,
+    showRoomOnPages: stored?.showRoomOnPages ?? defaults.showRoomOnPages,
     catName: typeof stored?.catName === 'string' ? stored.catName.trim().slice(0, 24) : '',
     customAllowHosts: Array.isArray(stored?.customAllowHosts)
       ? stored.customAllowHosts.filter((h): h is string => typeof h === 'string').slice(0, 200)

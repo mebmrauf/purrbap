@@ -4,13 +4,16 @@ import { getDayGreeting, pickCompanionLine } from '../shared/companion';
 import { SEARCH_ENGINE_URLS } from '../shared/constants';
 import { computeGaze } from '../shared/eye-geometry';
 import { formatClock } from '../shared/format';
-import type { CompanionLang, PurrBapSnapshot, RuntimeRequest, SearchEngine, TypingSoundStyle } from '../shared/types';
+import { ROOM_THEMES, ROOM_THEME_LIST, buildRoomDioramaSvg } from '../shared/room-themes';
+import type { CompanionLang, PurrBapSnapshot, RoomProp, RoomTheme, RuntimeRequest, SearchEngine, TypingSoundStyle } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
 }
 
 const catStage = document.getElementById('nt-cat-stage')!;
+const roomBackdrop = document.getElementById('nt-room-backdrop')!;
+const themePills = document.getElementById('nt-theme-pills')!;
 const keyPop = document.getElementById('nt-key-pop')!;
 const catWrap = document.getElementById('nt-cat')!;
 const timerEl = document.getElementById('nt-timer')!;
@@ -47,6 +50,34 @@ function updateClock(): void {
   timerEl.textContent = `${label}: ${formatClock(remaining)}`;
 }
 
+function applyRoomTheme(themeId: RoomTheme, props: RoomProp[]): void {
+  const t = ROOM_THEMES[themeId] ?? ROOM_THEMES.study;
+  document.body.style.background = `radial-gradient(circle at 50% 30%, ${t.bgTop}, ${t.bgBottom})`;
+  document.documentElement.style.setProperty('--ink', t.ink);
+  document.documentElement.style.setProperty('--muted', t.muted);
+  document.documentElement.style.setProperty('--surface', t.surface);
+  document.documentElement.style.setProperty('--line', t.line);
+  document.documentElement.style.setProperty('--accent', t.accent);
+  document.documentElement.style.setProperty('--accent-hover', t.accent);
+  roomBackdrop.innerHTML = buildRoomDioramaSvg(themeId, props);
+  themePills.innerHTML = '';
+  for (const id of ROOM_THEME_LIST) {
+    const prof = ROOM_THEMES[id];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `theme-pill${id === themeId ? ' active' : ''}`;
+    btn.setAttribute('aria-pressed', String(id === themeId));
+    btn.textContent = prof.name;
+    btn.addEventListener('click', async () => {
+      if (!snapshot) return;
+      snapshot.settings.roomTheme = id;
+      applyRoomTheme(id, snapshot.settings.roomProps ?? props);
+      await send({ type: 'UPDATE_SETTINGS', patch: { roomTheme: id } });
+    });
+    themePills.appendChild(btn);
+  }
+}
+
 async function load(): Promise<void> {
   try {
     snapshot = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
@@ -62,6 +93,7 @@ async function load(): Promise<void> {
   searchEngine = settings.searchEngine ?? 'duckduckgo';
   catName = settings.catName;
   companionLang = settings.companionLang;
+  applyRoomTheme(settings.roomTheme ?? 'study', settings.roomProps ?? ['window', 'plant', 'lamp', 'rug']);
 
   catWrap.setAttribute('role', 'button');
   catWrap.setAttribute('tabindex', '0');
@@ -261,5 +293,7 @@ openSettingsBtn.addEventListener('click', () => {
   chrome.runtime.openOptionsPage();
 });
 
+// Render default room immediately before async snapshot hydration
+applyRoomTheme('study', ['window', 'plant', 'lamp', 'rug']);
 load();
 window.setInterval(updateClock, 1000);

@@ -2,7 +2,8 @@ import { CAT_BREEDS, CAT_PERSONAS, buildCatSvg } from '../shared/cat-profiles';
 import { getBreakRitualLine, getCelebrateLine, getDayGreeting, getDayMood, getFeelingLine, getGiftLine, pickCompanionLine, pickRandomGift } from '../shared/companion';
 import { computeGaze } from '../shared/eye-geometry';
 import { clampInt, escapeHtml, formatClock } from '../shared/format';
-import type { CatAccessory, CatBreed, CatExpression, CatMood, CatPersona, CatPosition, GiftKind, OverlayActionMessage, OverlayPushMessage } from '../shared/types';
+import { buildRoomDioramaSvg } from '../shared/room-themes';
+import type { CatAccessory, CatBreed, CatExpression, CatMood, CatPersona, CatPosition, GiftKind, OverlayActionMessage, OverlayPushMessage, RoomProp, RoomTheme } from '../shared/types';
 import { ICONS } from './cat-svg';
 import catCss from './cat.css?inline';
 import { buildBlanketSvg, buildDeskLampSvg, buildEveningMugSvg, buildGiftSvg, buildProceduralDefsSvg, buildToySvg } from './cozy-assets';
@@ -49,6 +50,8 @@ export class PurrBapOverlay {
   private toyLayer: HTMLDivElement | null = null;
   private scrollWrap: HTMLDivElement | null = null;
   private partnerSlot: HTMLDivElement | null = null;
+  private miniRoomEl: HTMLDivElement | null = null;
+  private renderedRoomKey = '';
   private renderedPartnerKey = '';
   private roamTimer: number | null = null;
   private roamOffsetX = 0;
@@ -224,6 +227,7 @@ export class PurrBapOverlay {
         <button class="pb-icon-btn" data-action="nap" data-tip="Nap" aria-label="Toggle nap">${ICONS.moon}</button>
         <button class="pb-icon-btn" data-action="minimize" data-tip="Minimize" aria-label="Minimize PurrBap">${ICONS.minimize}</button>
       </div>
+      <div class="pb-mini-room pb-hidden" aria-hidden="true"></div>
       <div class="pb-stage-platform" aria-hidden="true"></div>
       <div class="pb-breath-ring pb-hidden" aria-live="polite">Inhale</div>
       <div class="pb-toy-layer" aria-hidden="true"></div>
@@ -278,6 +282,7 @@ export class PurrBapOverlay {
     this.toyLayer = stage.querySelector('.pb-toy-layer');
     this.scrollWrap = stage.querySelector('.pb-scroll-wrap');
     this.partnerSlot = stage.querySelector('.pb-partner-slot');
+    this.miniRoomEl = stage.querySelector('.pb-mini-room');
     this.fightBtn = stage.querySelector('[data-action="fight"]');
     this.cacheSvgRefs();
 
@@ -390,7 +395,7 @@ export class PurrBapOverlay {
       const dx = startX - e.clientX;
       const dy = startY - e.clientY;
       if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
-      const leftMargin = this.currentState?.partnerCatEnabled !== false ? 260 : 190;
+      const leftMargin = this.currentState?.partnerCatEnabled !== false ? 310 : 210;
       const right = Math.max(24, Math.min(window.innerWidth - leftMargin, startRight + dx));
       const bottom = Math.max(12, Math.min(window.innerHeight - 210, startBottom + dy));
       this.root.style.right = `${Math.round(right)}px`;
@@ -486,7 +491,23 @@ export class PurrBapOverlay {
     return { breed: 'calico', persona: 'female' };
   }
 
+  private ensureMiniRoom(enabled: boolean, theme: RoomTheme, props: RoomProp[]): void {
+    if (this.root) {
+      this.root.dataset.roomOn = enabled ? 'true' : 'false';
+    }
+    if (!this.miniRoomEl) return;
+    this.miniRoomEl.classList.toggle('pb-hidden', !enabled);
+    if (!enabled) return;
+    const key = `${theme}:${[...props].sort().join(',')}`;
+    if (this.renderedRoomKey === key) return;
+    this.renderedRoomKey = key;
+    this.miniRoomEl.innerHTML = buildRoomDioramaSvg(theme, props);
+  }
+
   private ensurePartnerCat(breed: CatBreed, enabled: boolean): void {
+    if (this.root) {
+      this.root.dataset.partnerOn = enabled ? 'true' : 'false';
+    }
     if (this.fightBtn) {
       this.fightBtn.classList.toggle('pb-hidden', !enabled);
     }
@@ -995,6 +1016,11 @@ export class PurrBapOverlay {
     this.root.dataset.persona = msg.persona;
     this.ensureCatVariant(msg.breed, msg.persona, msg.accessory);
     this.ensurePartnerCat(msg.breed, msg.partnerCatEnabled !== false);
+    this.ensureMiniRoom(
+      msg.showRoomOnPages !== false,
+      msg.roomTheme ?? 'study',
+      msg.roomProps ?? ['window', 'plant', 'lamp', 'rug']
+    );
     this.startRoamLoop();
     if (!msg.roamingEnabled) {
       this.roamOffsetX = 0;

@@ -332,6 +332,9 @@ if (!win.__purrbapLoaded) {
       sfxVolume: snap.settings.sfxVolume,
       typingSound: snap.settings.typingSound,
       soundscape: snap.settings.soundscape,
+      roomTheme: snap.settings.roomTheme,
+      roomProps: snap.settings.roomProps,
+      showRoomOnPages: snap.settings.showRoomOnPages,
       activeToy: snap.habit.activeToy
     });
     if (lastActiveStudying) {
