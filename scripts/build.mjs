@@ -30,7 +30,7 @@ async function run() {
       outDir: dist,
       emptyOutDir: false,
       target: 'es2022',
-      minify: 'esbuild',
+      minify: true,
       rollupOptions: {
         input: {
           'background/service-worker': resolve(root, 'src/background/service-worker.ts'),
@@ -82,7 +82,7 @@ async function run() {
       outDir: resolve(dist, 'content'),
       emptyOutDir: false,
       target: 'es2022',
-      minify: 'esbuild',
+      minify: true,
       lib: {
         entry: resolve(root, 'src/content/index.ts'),
         name: 'PurrBapContent',
