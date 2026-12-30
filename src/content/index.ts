@@ -138,9 +138,23 @@ if (!win.__purrbapLoaded) {
 
   // Privacy-safe typing pulse: NEVER stores, logs, or sends typed characters
   let lastPulseAt = 0;
+  function isSensitiveField(el: Element | null): boolean {
+    if (!el) return false;
+    const tag = el.tagName.toLowerCase();
+    if (tag !== 'input' && tag !== 'textarea') return false;
+    const input = el as HTMLInputElement;
+    const type = (input.type || '').toLowerCase();
+    const ac = (input.autocomplete || '').toLowerCase();
+    return (
+      type === 'password' ||
+      ac.includes('password') ||
+      ac.includes('cc-') ||
+      ac === 'one-time-code'
+    );
+  }
+
   function safeKeyLabel(e: KeyboardEvent): string {
-    const active = document.activeElement as HTMLInputElement | null;
-    if (active && active.type === 'password') return 'key';
+    if (isSensitiveField(document.activeElement)) return 'key';
     if (e.key === ' ') return 'space';
     if (e.key === 'Enter') return 'return';
     if (e.key === 'Backspace') return 'back';
