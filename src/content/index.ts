@@ -1,4 +1,4 @@
-import type { OverlayPushMessage, RuntimeRequest } from '../shared/types';
+import type { OverlayPushMessage, PurrBapSnapshot, RuntimeRequest } from '../shared/types';
 import { extractPageMeta, getActiveYouTubeMiniplayerKey } from './metadata';
 import { PurrBapOverlay } from './overlay';
 
@@ -76,6 +76,7 @@ if (!win.__purrbapLoaded) {
       void sendRuntime({ type: 'SWAT_ANIMATION_DONE', hostname, reason, url, title });
     },
     onStareDone: () => void sendRuntime({ type: 'STARE_DONE' }),
+    onPetCat: () => void sendRuntime({ type: 'PET_CAT' }),
     onSavePosition: (position) => void sendRuntime({ type: 'SAVE_CAT_POSITION', position }),
     onSetMinimized: (minimized) => void sendRuntime({ type: 'SET_CAT_MINIMIZED', minimized })
   });
@@ -126,15 +127,13 @@ if (!win.__purrbapLoaded) {
     }
   });
 
-  // Live cursor-tracking eyes & mini mouse (rAF throttled, passive, pauses when tab hidden)
-  document.addEventListener(
-    'pointermove',
-    (e) => {
-      if (document.hidden) return;
-      overlay.trackPointer(e.clientX, e.clientY);
-    },
-    { passive: true, capture: true }
-  );
+  // Live cursor-tracking eyes, head tilt & mini mouse (both mousemove & pointermove for reliability)
+  const onMove = (e: MouseEvent) => {
+    if (document.hidden) return;
+    overlay.trackPointer(e.clientX, e.clientY);
+  };
+  window.addEventListener('mousemove', onMove, { passive: true, capture: true });
+  document.addEventListener('pointermove', onMove, { passive: true, capture: true });
 
   // Privacy-safe typing pulse: NEVER stores, logs, or sends typed characters
   let lastPulseAt = 0;
@@ -190,6 +189,29 @@ if (!win.__purrbapLoaded) {
       }
     }, 2000);
   }
+
+  // Hydrate immediately on load so the cat appears right away on study tabs
+  void sendRuntime<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' }).then((snap) => {
+    if (!snap || !snap.session || !snap.settings) return;
+    overlay.applyUpdate({
+      type: 'OVERLAY_UPDATE',
+      phase: snap.session.phase,
+      mood: snap.session.phase === 'break' ? 'break' : 'studying',
+      breed: snap.settings.catBreed,
+      persona: snap.settings.catPersona,
+      accessory: snap.settings.catAccessory,
+      catName: snap.settings.catName,
+      companionLang: snap.settings.companionLang,
+      showWhenIdle: snap.settings.showWhenIdle,
+      focusLensEnabled: snap.settings.focusLensEnabled,
+      goal: snap.session.goal,
+      endsAt: snap.session.endsAt,
+      pausedRemainingMs: snap.session.pausedRemainingMs,
+      minimized: snap.settings.catMinimized,
+      position: snap.settings.catPosition,
+      soundEnabled: snap.settings.soundEnabled
+    });
+  });
 
   // Initial check on visible load
   scheduleReport();

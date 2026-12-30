@@ -106,3 +106,82 @@ export function playKeyTap(enabled: boolean): void {
   thock.start(now);
   thock.stop(now + 0.034);
 }
+
+export function playPurr(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const carrier = ctx.createOscillator();
+  const lfo = ctx.createOscillator();
+  const lfoGain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+
+  carrier.type = 'sawtooth';
+  carrier.frequency.setValueAtTime(52, now);
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(140, now);
+
+  lfo.type = 'sine';
+  lfo.frequency.setValueAtTime(24, now);
+  lfoGain.gain.setValueAtTime(0.035, now);
+
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.045, now + 0.12);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+
+  lfo.connect(lfoGain);
+  lfoGain.connect(gain.gain);
+  carrier.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+
+  carrier.start(now);
+  lfo.start(now);
+  carrier.stop(now + 0.9);
+  lfo.stop(now + 0.9);
+}
+
+export function playCelebrateChime(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const notes = [523.25, 659.25, 783.99];
+  notes.forEach((freq, i) => {
+    const t = now + i * 0.11;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.11, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.38);
+  });
+}
+
+export function playYarnPop(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(390, now);
+  osc.frequency.exponentialRampToValueAtTime(620, now + 0.08);
+  gain.gain.setValueAtTime(0.09, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.11);
+}

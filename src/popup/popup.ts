@@ -1,10 +1,12 @@
 import { earlyExitPhraseMatches, getEarlyExitPolicy } from '../background/state-machine';
 import { CAT_BREEDS, CAT_PERSONAS, buildCatSvg } from '../shared/cat-profiles';
+import { getBondInfo } from '../shared/companion';
 import { ACCESSORY_COSTS } from '../shared/constants';
 import type {
   CatAccessory,
   CatBreed,
   CatPersona,
+  CompanionLang,
   PurrBapSnapshot,
   RuntimeRequest,
   SoundscapeType,
@@ -92,6 +94,9 @@ const stageCatTitle = document.getElementById('stage-cat-title')!;
 const catVibe = document.getElementById('popup-cat-vibe')!;
 const breedBtns = Array.from(document.querySelectorAll('#popup-breed-row button')) as HTMLButtonElement[];
 const personaBtns = Array.from(document.querySelectorAll('#popup-persona-row button')) as HTMLButtonElement[];
+const langBtns = Array.from(document.querySelectorAll('#popup-lang-row button')) as HTMLButtonElement[];
+const popupCatName = document.getElementById('popup-cat-name') as HTMLInputElement;
+const popupBondLabel = document.getElementById('popup-bond-label')!;
 const accRow = document.getElementById('popup-acc-row')!;
 
 const soundToggle = document.getElementById('sound-toggle') as HTMLInputElement;
@@ -155,7 +160,15 @@ function renderPresets(): void {
 function renderCatViews(): void {
   const breed = CAT_BREEDS[selectedBreed];
   const persona = CAT_PERSONAS[selectedPersona];
-  const title = `${breed.name}, ${persona.name}`;
+  const customName = snapshot?.settings.catName.trim();
+  const title = customName ? `${customName} (${breed.name})` : `${breed.name}, ${persona.name}`;
+  const bond = getBondInfo(snapshot?.habit.bondXp ?? 0);
+  popupBondLabel.textContent = `Lv ${bond.level} ${bond.title}`;
+  if (document.activeElement !== popupCatName) {
+    popupCatName.value = snapshot?.settings.catName ?? '';
+  }
+  const activeLang = snapshot?.settings.companionLang ?? 'en';
+  for (const btn of langBtns) btn.classList.toggle('active', btn.dataset.lang === activeLang);
 
   miniCatPreview.innerHTML = buildCatSvg(selectedBreed, selectedPersona, {
     width: 48,
@@ -403,6 +416,22 @@ for (const btn of personaBtns) {
     await send({ type: 'UPDATE_SETTINGS', patch: { catPersona: selectedPersona } });
   });
 }
+
+for (const btn of langBtns) {
+  btn.addEventListener('click', async () => {
+    const lang = (btn.dataset.lang as CompanionLang) || 'en';
+    if (snapshot) snapshot.settings.companionLang = lang;
+    renderCatViews();
+    await send({ type: 'UPDATE_SETTINGS', patch: { companionLang: lang } });
+  });
+}
+
+popupCatName.addEventListener('change', async () => {
+  const clean = popupCatName.value.trim().slice(0, 24);
+  if (snapshot) snapshot.settings.catName = clean;
+  renderCatViews();
+  await send({ type: 'UPDATE_SETTINGS', patch: { catName: clean } });
+});
 
 for (const btn of soundBtns) {
   btn.addEventListener('click', async () => {

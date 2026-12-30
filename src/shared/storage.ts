@@ -80,6 +80,7 @@ export async function loadHabit(): Promise<HabitData> {
   return {
     hourlyDrifts: matrix,
     treats: typeof stored?.treats === 'number' ? stored.treats : defaults.treats,
+    bondXp: typeof stored?.bondXp === 'number' ? stored.bondXp : defaults.bondXp,
     unlockedAccessories: Array.isArray(stored?.unlockedAccessories)
       ? Array.from(new Set(['none', ...stored.unlockedAccessories]))
       : defaults.unlockedAccessories,

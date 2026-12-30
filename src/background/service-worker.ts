@@ -72,6 +72,9 @@ function buildBaseOverlay(
     breed: settings.catBreed,
     persona: settings.catPersona,
     accessory: settings.catAccessory,
+    catName: settings.catName,
+    companionLang: settings.companionLang,
+    showWhenIdle: settings.showWhenIdle,
     focusLensEnabled: settings.focusLensEnabled,
     goal: session.goal,
     endsAt: session.endsAt,
@@ -105,10 +108,15 @@ async function handlePageMeta(meta: PageMeta, tabId: number): Promise<void> {
   const settings = await loadSettings();
 
   if (session.phase !== 'studying' || session.pausedRemainingMs !== null) {
-    if (session.phase === 'break' || settings.showWhenIdle) {
+    if (session.phase === 'studying' || session.phase === 'break' || settings.showWhenIdle) {
       await safeSendToTab(
         tabId,
         buildBaseOverlay(session, settings, defaultMoodForSession(session))
+      );
+    } else {
+      await safeSendToTab(
+        tabId,
+        buildBaseOverlay(session, settings, 'studying')
       );
     }
     return;
@@ -241,6 +249,7 @@ async function performSwat(
     habit = addParkedTab(habit, { url, title: title || hostname, hostname, reason });
   }
   habit = awardTreats(habit, 1);
+  habit = { ...habit, bondXp: habit.bondXp + 2 };
 
   const result = await executeSafeTabSwat(tabId, reason, session, settings);
   const updatedStats = recordBapStats(stats, hostname);
@@ -300,11 +309,17 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     await saveSession(next.session);
     await saveStats(next.stats);
     if (wasStudying) {
-      await saveHabit(awardTreats(habit, 10));
+      await saveHabit({ ...awardTreats(habit, 10), bondXp: habit.bondXp + 15 });
     }
     scheduleSessionAlarm(next.session);
     clearSemanticCache();
-    await broadcastOverlay(next.session, settings);
+    if (wasStudying) {
+      const tabs = await chrome.tabs.query({});
+      const payload = buildBaseOverlay(next.session, settings, 'celebrate');
+      await Promise.all(tabs.filter((t) => t.id !== undefined).map((t) => safeSendToTab(t.id!, payload)));
+    } else {
+      await broadcastOverlay(next.session, settings);
+    }
     return;
   }
 
@@ -621,6 +636,13 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
         await Promise.all([saveHabit(nextHabit), saveSettings(nextSettings)]);
         await broadcastOverlay(await loadSession(), nextSettings);
         return { ok: true, habit: nextHabit, settings: nextSettings };
+      }
+
+      case 'PET_CAT': {
+        const habit = await loadHabit();
+        const nextHabit = { ...habit, bondXp: habit.bondXp + 1 };
+        await saveHabit(nextHabit);
+        return { ok: true, bondXp: nextHabit.bondXp };
       }
 
       case 'SET_SOUNDSCAPE': {

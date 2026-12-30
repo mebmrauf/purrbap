@@ -1,6 +1,7 @@
-import { playKeyTap } from '../content/sound';
+import { playKeyTap, playPurr } from '../content/sound';
 import { buildCatSvg } from '../shared/cat-profiles';
-import type { PurrBapSnapshot, RuntimeRequest } from '../shared/types';
+import { getDayGreeting, pickCompanionLine } from '../shared/companion';
+import type { CompanionLang, PurrBapSnapshot, RuntimeRequest } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
@@ -24,6 +25,8 @@ const searchInput = document.getElementById('nt-search-input') as HTMLInputEleme
 const openSettingsBtn = document.getElementById('nt-open-settings')!;
 
 let soundEnabled = true;
+let catName = '';
+let companionLang: CompanionLang = 'en';
 let typingTimer: number | null = null;
 let snapshot: PurrBapSnapshot | null = null;
 
@@ -48,6 +51,8 @@ async function load(): Promise<void> {
   snapshot = await send<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' });
   const { session, settings, stats, habit } = snapshot;
   soundEnabled = settings.soundEnabled;
+  catName = settings.catName;
+  companionLang = settings.companionLang;
 
   catWrap.innerHTML = buildCatSvg(settings.catBreed, settings.catPersona, {
     width: 220,
@@ -61,7 +66,7 @@ async function load(): Promise<void> {
       ? `Current goal: ${session.goal}`
       : session.phase === 'break'
         ? 'Break time. Stretch and hydrate.'
-        : 'Start a study session from the PurrBap toolbar icon.';
+        : `${getDayGreeting(companionLang)}${catName ? ` (${catName})` : ''}`;
 
   statsEl.textContent = `${stats.tabsBapped} tabs bapped today | ${stats.focusMinutes}m focused`;
 
@@ -98,29 +103,81 @@ function keyLabel(e: KeyboardEvent): string {
   return 'tap';
 }
 
-document.addEventListener(
-  'pointermove',
-  (e) => {
-    pointerPos = { x: e.clientX, y: e.clientY };
-    if (eyeRaf !== null) return;
-    eyeRaf = window.requestAnimationFrame(() => {
-      eyeRaf = null;
-      if (!pointerPos) return;
-      const rect = catWrap.getBoundingClientRect();
-      const faceX = rect.left + rect.width * 0.5;
-      const faceY = rect.top + rect.height * 0.38;
-      const dx = pointerPos.x - faceX;
-      const dy = pointerPos.y - faceY;
-      const dist = Math.hypot(dx, dy) || 1;
-      const scale = Math.min(1, dist / 240);
-      catWrap.style.setProperty('--nt-eye-x', `${((dx / dist) * 3.8 * scale).toFixed(2)}px`);
-      catWrap.style.setProperty('--nt-eye-y', `${((dy / dist) * 2.8 * scale).toFixed(2)}px`);
-      catWrap.style.setProperty('--nt-mouse-x', `${((pointerPos.x / Math.max(1, window.innerWidth) - 0.5) * 9).toFixed(2)}px`);
-      catWrap.style.setProperty('--nt-mouse-y', `${((pointerPos.y / Math.max(1, window.innerHeight) - 0.5) * 7).toFixed(2)}px`);
-    });
-  },
-  { passive: true }
-);
+let petLastX = 0;
+let petDir = 0;
+let petFlips = 0;
+let lastPetAt = 0;
+
+function showToast(text: string): void {
+  catWrap.dataset.cheer = 'false';
+  void catWrap.offsetWidth;
+  catWrap.dataset.cheer = 'true';
+  catStage.querySelector('.cheer-toast')?.remove();
+  const toast = document.createElement('div');
+  toast.className = 'cheer-toast';
+  toast.textContent = text;
+  catStage.appendChild(toast);
+  window.setTimeout(() => {
+    toast.remove();
+    catWrap.dataset.cheer = 'false';
+  }, 2200);
+}
+
+const handleMove = (e: MouseEvent) => {
+  pointerPos = { x: e.clientX, y: e.clientY };
+
+  const rectNow = catWrap.getBoundingClientRect();
+  if (
+    e.clientX >= rectNow.left + 20 &&
+    e.clientX <= rectNow.right - 20 &&
+    e.clientY >= rectNow.top + 8 &&
+    e.clientY <= rectNow.top + rectNow.height * 0.62
+  ) {
+    const dxPet = e.clientX - petLastX;
+    if (Math.abs(dxPet) > 6) {
+      const dir = dxPet > 0 ? 1 : -1;
+      if (petDir !== 0 && dir !== petDir) {
+        petFlips += 1;
+        if (petFlips >= 3 && Date.now() - lastPetAt > 1800) {
+          petFlips = 0;
+          lastPetAt = Date.now();
+          playPurr(soundEnabled);
+          showToast(pickCompanionLine('petted', companionLang, catName));
+          void send({ type: 'PET_CAT' });
+        }
+      }
+      petDir = dir;
+      petLastX = e.clientX;
+    }
+  }
+
+  if (eyeRaf !== null) return;
+  eyeRaf = window.requestAnimationFrame(() => {
+    eyeRaf = null;
+    if (!pointerPos) return;
+    const rect = catWrap.getBoundingClientRect();
+    const faceX = rect.left + rect.width * 0.5;
+    const faceY = rect.top + rect.height * 0.38;
+    const dx = pointerPos.x - faceX;
+    const dy = pointerPos.y - faceY;
+    const dist = Math.hypot(dx, dy) || 1;
+    const scale = Math.min(1, dist / 220);
+    const eyeX = ((dx / dist) * 4.2 * scale).toFixed(2);
+    const eyeY = ((dy / dist) * 3.0 * scale).toFixed(2);
+    const headX = ((dx / dist) * 2.8 * scale).toFixed(2);
+    const headY = ((dy / dist) * 1.8 * scale).toFixed(2);
+    const mouseX = Math.max(-5, Math.min(5, (pointerPos.x / Math.max(1, window.innerWidth) - 0.5) * 10));
+    const mouseY = Math.max(-3.5, Math.min(3.5, (pointerPos.y / Math.max(1, window.innerHeight) - 0.5) * 7));
+
+    catWrap.querySelector('.pb-pupil-left')?.setAttribute('transform', `translate(${eyeX} ${eyeY})`);
+    catWrap.querySelector('.pb-pupil-right')?.setAttribute('transform', `translate(${eyeX} ${eyeY})`);
+    catWrap.querySelector('.pb-head-track')?.setAttribute('transform', `translate(${headX} ${headY})`);
+    catWrap.querySelector('.pb-mini-mouse')?.setAttribute('transform', `translate(${(36 + mouseX).toFixed(2)} ${(162 + mouseY).toFixed(2)})`);
+  });
+};
+
+window.addEventListener('mousemove', handleMove, { passive: true });
+document.addEventListener('pointermove', handleMove, { passive: true });
 
 document.addEventListener('keydown', (e) => {
   catWrap.dataset.typing = 'true';
@@ -138,19 +195,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 catWrap.addEventListener('click', () => {
-  const lines = ['Great focus. Keep going.', 'You have got this.', 'Steady progress wins.', 'Nice pace right now.'];
-  catWrap.dataset.cheer = 'false';
-  void catWrap.offsetWidth;
-  catWrap.dataset.cheer = 'true';
-  catStage.querySelector('.cheer-toast')?.remove();
-  const toast = document.createElement('div');
-  toast.className = 'cheer-toast';
-  toast.textContent = lines[Math.floor(Math.random() * lines.length)];
-  catStage.appendChild(toast);
-  window.setTimeout(() => {
-    toast.remove();
-    catWrap.dataset.cheer = 'false';
-  }, 2100);
+  showToast(pickCompanionLine('cheers', companionLang, catName));
 });
 
 function scheduleBlink(): void {

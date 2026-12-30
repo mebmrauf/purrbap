@@ -8,6 +8,8 @@ export type CatAccessory = 'none' | 'headphones' | 'gradcap' | 'scarf' | 'sungla
 
 export type SoundscapeType = 'off' | 'rain' | 'brown' | 'breeze';
 
+export type CompanionLang = 'en' | 'banglish' | 'bn';
+
 export type SessionPhase = 'idle' | 'studying' | 'break';
 
 export type CatMood =
@@ -18,6 +20,9 @@ export type CatMood =
   | 'staring'
   | 'excuse'
   | 'break'
+  | 'celebrate'
+  | 'napping'
+  | 'petted'
   | 'minimized';
 
 export type VerdictAction = 'allow' | 'warn' | 'swat' | 'ambiguous';
@@ -124,6 +129,8 @@ export interface Settings {
   catBreed: CatBreed;
   catPersona: CatPersona;
   catAccessory: CatAccessory;
+  catName: string;
+  companionLang: CompanionLang;
   catPosition: CatPosition;
   focusLensEnabled: boolean;
   geminiNanoEnabled: boolean;
@@ -153,6 +160,7 @@ export interface HabitData {
   /** 7 days (0=Sun..6=Sat) x 24 hours matrix of off-task drifts */
   hourlyDrifts: number[][];
   treats: number;
+  bondXp: number;
   unlockedAccessories: CatAccessory[];
   parkedTabs: ParkedTab[];
 }
@@ -174,6 +182,9 @@ export interface OverlayPushMessage {
   breed: CatBreed;
   persona: CatPersona;
   accessory: CatAccessory;
+  catName: string;
+  companionLang: CompanionLang;
+  showWhenIdle: boolean;
   focusLensEnabled: boolean;
   goal: string;
   endsAt: number | null;
@@ -215,6 +226,7 @@ export type RuntimeRequest =
   | { type: 'REMOVE_PARKED_TAB'; id: string }
   | { type: 'CLEAR_PARKED_TABS' }
   | { type: 'UNLOCK_ACCESSORY'; accessory: CatAccessory }
+  | { type: 'PET_CAT' }
   | { type: 'SET_SOUNDSCAPE'; soundscape: SoundscapeType; volume: number }
   | { type: 'USER_CLOSE_CURRENT_TAB'; hostname: string; reason: string; url?: string; title?: string }
   | { type: 'WARNING_TIMEOUT'; hostname: string; reason: string; url?: string; title?: string }

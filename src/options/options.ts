@@ -1,6 +1,7 @@
 import { BREED_LIST, CAT_BREEDS, CAT_PERSONAS, PERSONA_LIST, buildCatSvg } from '../shared/cat-profiles';
+import { getBondInfo } from '../shared/companion';
 import { ACCESSORY_COSTS } from '../shared/constants';
-import type { CatAccessory, CatBreed, CatPersona, HabitData, PurrBapSnapshot, RuntimeRequest, Settings } from '../shared/types';
+import type { CatAccessory, CatBreed, CatPersona, CompanionLang, HabitData, PurrBapSnapshot, RuntimeRequest, Settings } from '../shared/types';
 
 function send<T = unknown>(msg: RuntimeRequest): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
@@ -16,6 +17,8 @@ const soundEnabled = document.getElementById('sound-enabled') as HTMLInputElemen
 const respectPinned = document.getElementById('respect-pinned') as HTMLInputElement;
 const showIdle = document.getElementById('show-idle') as HTMLInputElement;
 const autoPauseBlur = document.getElementById('auto-pause-blur') as HTMLInputElement;
+const catNameInput = document.getElementById('cat-name-input') as HTMLInputElement;
+const companionLangSelect = document.getElementById('companion-lang-select') as HTMLSelectElement;
 const saveBtn = document.getElementById('save-btn')!;
 const resetStatsBtn = document.getElementById('reset-stats-btn')!;
 const topHosts = document.getElementById('top-hosts')!;
@@ -59,7 +62,8 @@ const CHECK_ICON = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" 
 const LOCK_ICON = `<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7" width="9" height="6.5" rx="1.6"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`;
 
 function renderWardrobe(settings: Settings, habit: HabitData): void {
-  optionsTreats.textContent = `${habit.treats} treats`;
+  const bond = getBondInfo(habit.bondXp);
+  optionsTreats.textContent = `${habit.treats} treats | Lv ${bond.level} ${bond.title}`;
   wardrobePicker.innerHTML = ACCESSORY_LIST.map((id) => {
     const spec = ACCESSORY_COSTS[id];
     const unlocked = habit.unlockedAccessories.includes(id);
@@ -290,6 +294,8 @@ async function loadAll(): Promise<void> {
   respectPinned.checked = snap.settings.respectPinnedTabs;
   showIdle.checked = snap.settings.showWhenIdle;
   autoPauseBlur.checked = snap.settings.autoPauseOnBlur;
+  catNameInput.value = snap.settings.catName;
+  companionLangSelect.value = snap.settings.companionLang;
   geminiNanoToggle.checked = snap.settings.geminiNanoEnabled;
   focusLensToggle.checked = snap.settings.focusLensEnabled;
   nanoStatusText.textContent = snap.geminiNanoAvailable
@@ -321,6 +327,8 @@ saveBtn.addEventListener('click', async () => {
       respectPinnedTabs: respectPinned.checked,
       showWhenIdle: showIdle.checked,
       autoPauseOnBlur: autoPauseBlur.checked,
+      catName: catNameInput.value.trim().slice(0, 24),
+      companionLang: (companionLangSelect.value as CompanionLang) || 'en',
       geminiNanoEnabled: geminiNanoToggle.checked,
       focusLensEnabled: focusLensToggle.checked
     }
