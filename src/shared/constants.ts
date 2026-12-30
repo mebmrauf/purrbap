@@ -230,6 +230,8 @@ export function createDefaultSettings(): Settings {
     catBreed: 'calico',
     catPersona: 'female',
     catAccessory: 'none',
+    catName: '',
+    companionLang: 'en',
     catPosition: { right: 24, bottom: 24 },
     focusLensEnabled: true,
     geminiNanoEnabled: true,
@@ -273,6 +275,7 @@ export function createDefaultHabit(): HabitData {
   return {
     hourlyDrifts: createEmptyHeatmap(),
     treats: 0,
+    bondXp: 0,
     unlockedAccessories: ['none'],
     parkedTabs: []
   };

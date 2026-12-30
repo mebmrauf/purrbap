@@ -109,14 +109,10 @@ body {
 }
 
 .cat-wrap .pb-pupil-left,
-.cat-wrap .pb-pupil-right {
-  transform: translate(var(--nt-eye-x, 0px), var(--nt-eye-y, 0px));
-  transition: transform 0.08s linear;
-}
-
+.cat-wrap .pb-pupil-right,
+.cat-wrap .pb-head-track,
 .cat-wrap .pb-mini-mouse {
-  transition: transform 0.1s linear;
-  transform: translate(calc(36px + var(--nt-mouse-x, 0px)), calc(162px + var(--nt-mouse-y, 0px)));
+  will-change: transform;
 }
 
 .cat-wrap[data-blink="true"] .pb-eye-open {

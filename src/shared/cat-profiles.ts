@@ -381,6 +381,18 @@ export function buildCatSvg(
         <path d="M20 10 C27 10, 27 20, 20 20" fill="none" stroke="${b.outline}" stroke-width="2"/>
         <path d="M6 2 Q4 -3 7 -6" fill="none" stroke="#FAF3E7" stroke-width="1.8" stroke-linecap="round"/>
         <path d="M13 2 Q11 -3 14 -6" fill="none" stroke="#FAF3E7" stroke-width="1.8" stroke-linecap="round"/>
+      </g>
+
+      <!-- Playable yarn ball (break toy) -->
+      <g class="pb-yarn-ball" transform="translate(18, 152)" style="cursor:pointer;">
+        <circle cx="11" cy="11" r="10.5" fill="#D96B4C" stroke="${b.outline}" stroke-width="1.9"/>
+        <path d="M3 10 Q11 4 19 11 M4 16 Q12 12 20 15 M9 2 Q14 11 8 20" fill="none" stroke="#F8D8CB" stroke-width="1.4" stroke-linecap="round"/>
+      </g>
+
+      <!-- Subtle nap glyph -->
+      <g class="pb-nap-z" fill="${b.outline}" font-family="-apple-system, sans-serif" font-weight="800" font-size="13">
+        <text x="148" y="42">z</text>
+        <text x="159" y="29" font-size="10">z</text>
       </g>`
     : `
       <ellipse cx="89" cy="162" rx="9" ry="7" fill="${pawColor}" stroke="${b.outline}" stroke-width="2.1"/>
@@ -398,6 +410,7 @@ export function buildCatSvg(
     ${accessoryNeckMarkup}
   </g>
 
+  <g class="pb-head-track">
   <g class="pb-head">
     ${earsMarkup}
     <ellipse cx="109" cy="76" rx="${headRadiusX}" ry="${headRadiusY}" fill="${b.baseFur}" stroke="${b.outline}" stroke-width="2.3"/>
@@ -448,6 +461,7 @@ export function buildCatSvg(
     <path d="M109 88 Q105 93 101 90" fill="none" stroke="${b.outline}" stroke-width="1.8" stroke-linecap="round"/>
     <path d="M109 88 Q113 93 117 90" fill="none" stroke="${b.outline}" stroke-width="1.8" stroke-linecap="round"/>
     ${accessoryHeadMarkup}
+  </g>
   </g>
 
   ${interactiveParts}

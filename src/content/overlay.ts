@@ -1,9 +1,10 @@
 import { CAT_BREEDS, CAT_PERSONAS, buildCatSvg } from '../shared/cat-profiles';
+import { getBreakRitualLine, getCelebrateLine, getDayGreeting, getDayMood, pickCompanionLine } from '../shared/companion';
 import type { CatAccessory, CatBreed, CatMood, CatPersona, CatPosition, OverlayPushMessage } from '../shared/types';
 import { ICONS } from './cat-svg';
 import catCss from './cat.css?inline';
 import { setFocusLensActive } from './focus-lens';
-import { playKeyTap, playSoftBap, playWarningChirp } from './sound';
+import { playCelebrateChime, playKeyTap, playPurr, playSoftBap, playWarningChirp, playYarnPop } from './sound';
 
 export interface ExcuseResponse {
   ok: boolean;
@@ -18,6 +19,7 @@ export interface OverlayCallbacks {
   onWarningTimeout: (hostname: string, reason: string, url: string, title: string) => void;
   onSwatDone: (hostname: string, reason: string, url: string, title: string) => void;
   onStareDone: () => void;
+  onPetCat: () => void;
   onSavePosition: (position: CatPosition) => void;
   onSetMinimized: (minimized: boolean) => void;
 }
@@ -54,6 +56,14 @@ export class PurrBapOverlay {
   private eyeRafId: number | null = null;
   private pendingPointer: { x: number; y: number } | null = null;
   private lastKeySoundAt = 0;
+  private lastActivityAt = Date.now();
+  private napTimer: number | null = null;
+  private petLastX = 0;
+  private petDir = 0;
+  private petFlips = 0;
+  private petResetTimer: number | null = null;
+  private lastPetAt = 0;
+  private greetedOnce = false;
 
   constructor(private readonly callbacks: OverlayCallbacks) {}
 
@@ -175,18 +185,14 @@ export class PurrBapOverlay {
     });
   }
 
-  private showCheer(): void {
+  private showCheer(customText?: string): void {
     if (!this.root) return;
     const mood = this.root.dataset.mood as CatMood;
-    if (mood !== 'studying' && mood !== 'typing' && mood !== 'break') return;
+    if (!customText && mood !== 'studying' && mood !== 'typing' && mood !== 'break' && mood !== 'petted') return;
 
-    const lines = [
-      'Great focus. Keep going.',
-      'You have got this.',
-      'Steady progress beats cramming.',
-      'Nice pace right now.'
-    ];
-    const line = lines[Math.floor(Math.random() * lines.length)];
+    const lang = this.currentState?.companionLang ?? 'en';
+    const name = this.currentState?.catName ?? '';
+    const line = customText ?? pickCompanionLine('cheers', lang, name);
 
     this.root.dataset.cheer = 'false';
     void this.root.offsetWidth;
@@ -200,7 +206,42 @@ export class PurrBapOverlay {
     window.setTimeout(() => {
       toast.remove();
       if (this.root) this.root.dataset.cheer = 'false';
-    }, 2200);
+    }, 2600);
+  }
+
+  private spawnConfetti(): void {
+    if (!this.stage) return;
+    const layer = document.createElement('div');
+    layer.className = 'pb-confetti-layer';
+    const colors = ['#D96B4C', '#E5B95C', '#5C916F', '#E57A8E', '#4E7A9E'];
+    for (let i = 0; i < 16; i++) {
+      const dot = document.createElement('span');
+      dot.className = 'pb-confetti-dot';
+      dot.style.left = `${45 + Math.random() * 10}%`;
+      dot.style.top = '50%';
+      dot.style.background = colors[i % colors.length];
+      dot.style.setProperty('--cx', `${Math.round((Math.random() - 0.5) * 160)}px`);
+      dot.style.setProperty('--cy', `${Math.round(-50 - Math.random() * 90)}px`);
+      layer.appendChild(dot);
+    }
+    this.stage.appendChild(layer);
+    window.setTimeout(() => layer.remove(), 1300);
+  }
+
+  private triggerPetReaction(): void {
+    const now = Date.now();
+    if (now - this.lastPetAt < 1800 || !this.root) return;
+    this.lastPetAt = now;
+    const prevMood = this.root.dataset.mood ?? 'studying';
+    this.root.dataset.mood = 'petted';
+    playPurr(Boolean(this.currentState?.soundEnabled));
+    this.showCheer(pickCompanionLine('petted', this.currentState?.companionLang ?? 'en', this.currentState?.catName ?? ''));
+    this.callbacks.onPetCat();
+    window.setTimeout(() => {
+      if (this.root && this.root.dataset.mood === 'petted') {
+        this.root.dataset.mood = prevMood;
+      }
+    }, 1500);
   }
 
   applyUpdate(msg: OverlayPushMessage): void {
@@ -212,15 +253,23 @@ export class PurrBapOverlay {
 
     this.root.style.right = `${msg.position.right}px`;
     this.root.style.bottom = `${msg.position.bottom}px`;
+    this.root.dataset.daymood = getDayMood();
 
     // Toggle surgical Focus Lens CSS cleanly (0% CPU)
     setFocusLensActive(msg.phase === 'studying' && msg.focusLensEnabled);
 
-    // Hide cleanly when idle unless explicitly requested
-    const shouldHide = msg.phase === 'idle' && msg.mood !== 'warning' && msg.mood !== 'swatting' && msg.mood !== 'staring';
+    // Honor showWhenIdle so the cat stays visible when requested
+    const shouldHide =
+      !msg.showWhenIdle &&
+      msg.phase === 'idle' &&
+      msg.mood !== 'warning' &&
+      msg.mood !== 'swatting' &&
+      msg.mood !== 'staring' &&
+      msg.mood !== 'celebrate';
     if (shouldHide) {
       this.root.classList.add('pb-hidden');
       this.stopClockLoop();
+      this.stopBlinkLoop();
       return;
     }
 
@@ -229,6 +278,11 @@ export class PurrBapOverlay {
     this.root.dataset.breed = msg.breed;
     this.root.dataset.persona = msg.persona;
     this.ensureCatVariant(msg.breed, msg.persona, msg.accessory);
+
+    if (!this.greetedOnce && msg.mood === 'studying') {
+      this.greetedOnce = true;
+      window.setTimeout(() => this.showCheer(getDayGreeting(msg.companionLang)), 600);
+    }
 
     // Never hide minimized during active warning/swat/stare moments
     const showMinimized =
@@ -264,6 +318,17 @@ export class PurrBapOverlay {
       this.stareTimer = window.setTimeout(() => {
         this.callbacks.onStareDone();
       }, 2600);
+    } else if (msg.mood === 'celebrate') {
+      this.bubble.classList.add('pb-hidden');
+      playCelebrateChime(msg.soundEnabled);
+      this.spawnConfetti();
+      this.showCheer(getCelebrateLine(msg.companionLang));
+      this.stareTimer = window.setTimeout(() => {
+        if (this.root) this.root.dataset.mood = 'break';
+        this.showCheer(getBreakRitualLine(msg.companionLang));
+      }, 3200);
+    } else if (msg.mood === 'break') {
+      this.bubble.classList.add('pb-hidden');
     } else if (msg.mood === 'excuse' && msg.excuse) {
       this.renderExcuseBubble(msg.excuse.hostname);
     } else {
@@ -277,6 +342,14 @@ export class PurrBapOverlay {
     if (this.renderedKey === key) return;
     this.renderedKey = key;
     this.catSlot.innerHTML = buildCatSvg(breed, persona, { accessory });
+    const yarn = this.catSlot.querySelector('.pb-yarn-ball');
+    yarn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      yarn.classList.remove('pb-rolling');
+      void (yarn as HTMLElement).getBoundingClientRect();
+      yarn.classList.add('pb-rolling');
+      playYarnPop(Boolean(this.currentState?.soundEnabled));
+    });
   }
 
   private renderWarningBubble(warning: NonNullable<OverlayPushMessage['warning']>): void {
@@ -430,10 +503,12 @@ export class PurrBapOverlay {
 
   private renderStareBubble(reason: string): void {
     if (!this.bubble) return;
-    const persona = CAT_PERSONAS[this.currentState?.persona ?? 'female'];
+    const lang = this.currentState?.companionLang ?? 'en';
+    const name = this.currentState?.catName ?? '';
+    const line = pickCompanionLine('caught', lang, name);
     this.bubble.classList.remove('pb-hidden');
     this.bubble.innerHTML = `
-      <div class="pb-bubble-header">${ICONS.shield}<span>${escapeHtml(persona.caughtLine)}</span></div>
+      <div class="pb-bubble-header">${ICONS.shield}<span>${escapeHtml(line)}</span></div>
       <p class="pb-bubble-reason" style="margin-bottom:0;">${escapeHtml(reason)}.</p>
     `;
   }
@@ -450,12 +525,47 @@ export class PurrBapOverlay {
 
   trackPointer(clientX: number, clientY: number): void {
     if (!this.root || this.root.classList.contains('pb-hidden') || !this.stage) return;
+
+    this.lastActivityAt = Date.now();
+    if (this.root.dataset.mood === 'napping') {
+      this.root.dataset.mood = 'studying';
+    }
+    this.scheduleNapCheck();
+
+    // Detect gentle petting (scrubbing horizontally back and forth over the cat's head)
+    const rectNow = this.stage.getBoundingClientRect();
+    const overHead =
+      clientX >= rectNow.left + 20 &&
+      clientX <= rectNow.right - 20 &&
+      clientY >= rectNow.top + 8 &&
+      clientY <= rectNow.top + rectNow.height * 0.6;
+    if (overHead) {
+      const dxPet = clientX - this.petLastX;
+      if (Math.abs(dxPet) > 6) {
+        const dir = dxPet > 0 ? 1 : -1;
+        if (this.petDir !== 0 && dir !== this.petDir) {
+          this.petFlips += 1;
+          if (this.petFlips >= 3) {
+            this.petFlips = 0;
+            this.triggerPetReaction();
+          }
+        }
+        this.petDir = dir;
+        this.petLastX = clientX;
+        if (this.petResetTimer !== null) clearTimeout(this.petResetTimer);
+        this.petResetTimer = window.setTimeout(() => {
+          this.petFlips = 0;
+          this.petDir = 0;
+        }, 1200);
+      }
+    }
+
     this.pendingPointer = { x: clientX, y: clientY };
     if (this.eyeRafId !== null) return;
 
     this.eyeRafId = window.requestAnimationFrame(() => {
       this.eyeRafId = null;
-      if (!this.pendingPointer || !this.root || !this.stage) return;
+      if (!this.pendingPointer || !this.root || !this.stage || !this.catSlot) return;
       const rect = this.stage.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
 
@@ -465,18 +575,36 @@ export class PurrBapOverlay {
       const dy = this.pendingPointer.y - faceY;
       const dist = Math.hypot(dx, dy) || 1;
 
-      const eyeScale = Math.min(1, dist / 220);
-      const eyeX = (dx / dist) * 3.4 * eyeScale;
-      const eyeY = (dy / dist) * 2.5 * eyeScale;
+      const eyeScale = Math.min(1, dist / 200);
+      const eyeX = (dx / dist) * 3.8 * eyeScale;
+      const eyeY = (dy / dist) * 2.8 * eyeScale;
+      const headX = (dx / dist) * 2.4 * eyeScale;
+      const headY = (dy / dist) * 1.6 * eyeScale;
 
-      const mouseX = Math.max(-4, Math.min(4, (this.pendingPointer.x / Math.max(1, window.innerWidth) - 0.5) * 8));
+      const mouseX = Math.max(-4.5, Math.min(4.5, (this.pendingPointer.x / Math.max(1, window.innerWidth) - 0.5) * 9));
       const mouseY = Math.max(-3, Math.min(3, (this.pendingPointer.y / Math.max(1, window.innerHeight) - 0.5) * 6));
 
-      this.root.style.setProperty('--pb-eye-x', `${eyeX.toFixed(2)}px`);
-      this.root.style.setProperty('--pb-eye-y', `${eyeY.toFixed(2)}px`);
-      this.root.style.setProperty('--pb-mouse-x', `${mouseX.toFixed(2)}px`);
-      this.root.style.setProperty('--pb-mouse-y', `${mouseY.toFixed(2)}px`);
+      // Native SVG transform attributes (100% reliable across all Chromium versions)
+      const leftPupil = this.catSlot.querySelector('.pb-pupil-left');
+      const rightPupil = this.catSlot.querySelector('.pb-pupil-right');
+      const headTrack = this.catSlot.querySelector('.pb-head-track');
+      const miniMouse = this.catSlot.querySelector('.pb-mini-mouse');
+      leftPupil?.setAttribute('transform', `translate(${eyeX.toFixed(2)} ${eyeY.toFixed(2)})`);
+      rightPupil?.setAttribute('transform', `translate(${eyeX.toFixed(2)} ${eyeY.toFixed(2)})`);
+      headTrack?.setAttribute('transform', `translate(${headX.toFixed(2)} ${headY.toFixed(2)})`);
+      miniMouse?.setAttribute('transform', `translate(${(36 + mouseX).toFixed(2)} ${(162 + mouseY).toFixed(2)})`);
     });
+  }
+
+  private scheduleNapCheck(): void {
+    if (this.napTimer !== null) return;
+    this.napTimer = window.setInterval(() => {
+      if (document.hidden || !this.root) return;
+      const idleMs = Date.now() - this.lastActivityAt;
+      if (idleMs > 4 * 60 * 1000 && this.root.dataset.mood === 'studying') {
+        this.root.dataset.mood = 'napping';
+      }
+    }, 15000);
   }
 
   private startBlinkLoop(): void {
@@ -508,6 +636,10 @@ export class PurrBapOverlay {
 
   pulseTyping(keyLabel = 'tap'): void {
     if (!this.root || this.root.classList.contains('pb-hidden')) return;
+    this.lastActivityAt = Date.now();
+    if (this.root.dataset.mood === 'napping') {
+      this.root.dataset.mood = 'studying';
+    }
     const mood = this.root.dataset.mood as CatMood;
     if (mood !== 'studying' && mood !== 'typing') return;
 

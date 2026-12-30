@@ -236,16 +236,12 @@
   animation: pb-key-float 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Smooth live eye & mini-mouse tracking driven by CSS custom properties */
+/* Smooth eye & mini-mouse tracking uses direct SVG transform attributes set in JS */
 .pb-pupil-left,
-.pb-pupil-right {
-  transform: translate(var(--pb-eye-x, 0px), var(--pb-eye-y, 0px));
-  transition: transform 0.08s linear;
-}
-
+.pb-pupil-right,
+.pb-head-track,
 .pb-mini-mouse {
-  transition: transform 0.1s linear;
-  transform: translate(calc(36px + var(--pb-mouse-x, 0px)), calc(162px + var(--pb-mouse-y, 0px)));
+  will-change: transform;
 }
 
 /* Natural periodic blink */
@@ -262,11 +258,15 @@
 .pb-eye-judge,
 .pb-paw-stare,
 .pb-paw-swat,
-.pb-break-mug {
+.pb-break-mug,
+.pb-yarn-ball,
+.pb-nap-z {
   display: none;
 }
 
 .pb-root[data-mood="break"] .pb-eye-open,
+.pb-root[data-mood="napping"] .pb-eye-open,
+.pb-root[data-mood="petted"] .pb-eye-open,
 .pb-root[data-mood="warning"] .pb-eye-open,
 .pb-root[data-mood="staring"] .pb-eye-open,
 .pb-root[data-mood="excuse"] .pb-eye-open {
@@ -274,8 +274,55 @@
 }
 
 .pb-root[data-mood="break"] .pb-eye-sleep,
-.pb-root[data-mood="break"] .pb-break-mug {
+.pb-root[data-mood="break"] .pb-break-mug,
+.pb-root[data-mood="break"] .pb-yarn-ball,
+.pb-root[data-mood="napping"] .pb-eye-sleep,
+.pb-root[data-mood="napping"] .pb-nap-z,
+.pb-root[data-mood="petted"] .pb-eye-sleep {
   display: inline;
+}
+
+.pb-root[data-mood="celebrate"] .pb-cat-svg {
+  animation: pb-cheer-bounce 0.55s ease-in-out infinite;
+}
+
+.pb-root[data-mood="napping"] .pb-head {
+  animation-duration: 7s;
+}
+
+.pb-root[data-daymood="night"] .pb-cat-svg,
+.pb-root[data-daymood="latenight"] .pb-cat-svg {
+  filter: drop-shadow(0 6px 22px rgba(242, 184, 102, 0.36));
+}
+
+.pb-yarn-ball.pb-rolling {
+  animation: pb-yarn-roll 0.55s ease-out;
+}
+
+.pb-confetti-layer {
+  position: absolute;
+  inset: -40px -20px 0 -20px;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.pb-confetti-dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  animation: pb-confetti-fall 1.2s ease-out forwards;
+}
+
+@keyframes pb-yarn-roll {
+  0% { transform: translate(18px, 152px) rotate(0deg); }
+  45% { transform: translate(4px, 134px) rotate(-220deg); }
+  100% { transform: translate(18px, 152px) rotate(-360deg); }
+}
+
+@keyframes pb-confetti-fall {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  100% { opacity: 0; transform: translate(var(--cx, 20px), var(--cy, -80px)) rotate(260deg); }
 }
 
 .pb-root[data-mood="warning"] .pb-eye-judge,
