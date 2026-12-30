@@ -6,6 +6,13 @@ updates:
       interval: "weekly"
     groups:
       npm-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
         patterns:
           - "*"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
     open-pull-requests-limit: 5
