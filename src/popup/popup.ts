@@ -39,6 +39,7 @@ const ACCESSORY_LIST: CatAccessory[] = ['none', 'scarf', 'headphones', 'beret', 
 
 const headerStatus = document.getElementById('header-status')!;
 const treatCount = document.getElementById('treat-count')!;
+const openFocusTabBtn = document.getElementById('open-focus-tab')!;
 const openOptionsBtn = document.getElementById('open-options')!;
 const openWardrobeLink = document.getElementById('open-wardrobe-link')!;
 const jumpCompanionBtn = document.getElementById('jump-companion')!;
@@ -357,6 +358,9 @@ for (const btn of navTabs) {
 
 jumpCompanionBtn.addEventListener('click', () => switchTab('companion'));
 openWardrobeLink.addEventListener('click', () => chrome.runtime.openOptionsPage());
+openFocusTabBtn.addEventListener('click', () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL('pages/newtab.html') });
+});
 openOptionsBtn.addEventListener('click', () => chrome.runtime.openOptionsPage());
 
 for (const btn of presetBtns) {

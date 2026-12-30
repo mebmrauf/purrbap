@@ -67,8 +67,106 @@ body {
   margin: 0 auto;
 }
 
+.cat-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.key-pop {
+  position: absolute;
+  left: 50%;
+  top: 78px;
+  min-width: 28px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: #fffdf8;
+  color: #2c2623;
+  border: 1.5px solid #3b2f28;
+  box-shadow: 0 2px 0 rgba(59, 47, 40, 0.22);
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.key-pop.active {
+  animation: nt-key-float 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cat-wrap {
+  cursor: pointer;
+}
+
 .cat-wrap svg {
   filter: drop-shadow(0 12px 24px rgba(42, 31, 22, 0.14));
+}
+
+.cat-wrap .pb-pupil-left,
+.cat-wrap .pb-pupil-right {
+  transform: translate(var(--nt-eye-x, 0px), var(--nt-eye-y, 0px));
+  transition: transform 0.08s linear;
+}
+
+.cat-wrap .pb-mini-mouse {
+  transition: transform 0.1s linear;
+  transform: translate(calc(36px + var(--nt-mouse-x, 0px)), calc(162px + var(--nt-mouse-y, 0px)));
+}
+
+.cat-wrap[data-blink="true"] .pb-eye-open {
+  opacity: 0;
+}
+
+.cat-wrap[data-blink="true"] .pb-eye-sleep {
+  display: inline;
+}
+
+.cat-wrap[data-cheer="true"] svg {
+  animation: nt-cheer 0.46s cubic-bezier(0.28, 0.84, 0.42, 1);
+}
+
+.cheer-toast {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #fffaf2;
+  border: 1.5px solid #d96b4c;
+  color: #2c2623;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(42, 31, 22, 0.14);
+  pointer-events: none;
+  animation: nt-toast 2s ease forwards;
+}
+
+@keyframes nt-key-float {
+  0% { opacity: 0.96; transform: translate(-50%, 6px) scale(0.92); }
+  55% { opacity: 1; transform: translate(-50%, -18px) scale(1.05); }
+  100% { opacity: 0; transform: translate(-50%, -32px) scale(0.96); }
+}
+
+@keyframes nt-cheer {
+  0% { transform: scale(1) translateY(0); }
+  35% { transform: scale(1.06, 0.94) translateY(-8px); }
+  68% { transform: scale(0.98, 1.03) translateY(-2px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+@keyframes nt-toast {
+  0% { opacity: 0; transform: translate(-50%, 6px); }
+  15% { opacity: 1; transform: translate(-50%, 0); }
+  80% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -6px); }
 }
 
 .cat-wrap .pb-eye-sleep,

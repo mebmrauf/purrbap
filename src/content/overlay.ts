@@ -50,6 +50,9 @@ export class PurrBapOverlay {
   private swatTimer: number | null = null;
   private stareTimer: number | null = null;
   private typingTimeout: number | null = null;
+  private blinkTimer: number | null = null;
+  private eyeRafId: number | null = null;
+  private pendingPointer: { x: number; y: number } | null = null;
   private lastKeySoundAt = 0;
 
   constructor(private readonly callbacks: OverlayCallbacks) {}
@@ -242,6 +245,7 @@ export class PurrBapOverlay {
 
     this.updateClockDisplay();
     this.startClockLoop();
+    this.startBlinkLoop();
 
     if (msg.mood === 'warning' && msg.warning) {
       playWarningChirp(msg.soundEnabled);
@@ -444,20 +448,81 @@ export class PurrBapOverlay {
     `;
   }
 
-  pulseTyping(): void {
+  trackPointer(clientX: number, clientY: number): void {
+    if (!this.root || this.root.classList.contains('pb-hidden') || !this.stage) return;
+    this.pendingPointer = { x: clientX, y: clientY };
+    if (this.eyeRafId !== null) return;
+
+    this.eyeRafId = window.requestAnimationFrame(() => {
+      this.eyeRafId = null;
+      if (!this.pendingPointer || !this.root || !this.stage) return;
+      const rect = this.stage.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const faceX = rect.left + rect.width * 0.5;
+      const faceY = rect.top + rect.height * 0.38;
+      const dx = this.pendingPointer.x - faceX;
+      const dy = this.pendingPointer.y - faceY;
+      const dist = Math.hypot(dx, dy) || 1;
+
+      const eyeScale = Math.min(1, dist / 220);
+      const eyeX = (dx / dist) * 3.4 * eyeScale;
+      const eyeY = (dy / dist) * 2.5 * eyeScale;
+
+      const mouseX = Math.max(-4, Math.min(4, (this.pendingPointer.x / Math.max(1, window.innerWidth) - 0.5) * 8));
+      const mouseY = Math.max(-3, Math.min(3, (this.pendingPointer.y / Math.max(1, window.innerHeight) - 0.5) * 6));
+
+      this.root.style.setProperty('--pb-eye-x', `${eyeX.toFixed(2)}px`);
+      this.root.style.setProperty('--pb-eye-y', `${eyeY.toFixed(2)}px`);
+      this.root.style.setProperty('--pb-mouse-x', `${mouseX.toFixed(2)}px`);
+      this.root.style.setProperty('--pb-mouse-y', `${mouseY.toFixed(2)}px`);
+    });
+  }
+
+  private startBlinkLoop(): void {
+    if (this.blinkTimer !== null || document.hidden) return;
+    const scheduleNext = () => {
+      const delay = 2800 + Math.random() * 2600;
+      this.blinkTimer = window.setTimeout(() => {
+        if (!document.hidden && this.root && !this.root.classList.contains('pb-hidden')) {
+          const mood = this.root.dataset.mood as CatMood;
+          if (mood === 'studying' || mood === 'typing') {
+            this.root.dataset.blink = 'true';
+            window.setTimeout(() => {
+              if (this.root) this.root.dataset.blink = 'false';
+            }, 135);
+          }
+        }
+        scheduleNext();
+      }, delay);
+    };
+    scheduleNext();
+  }
+
+  private stopBlinkLoop(): void {
+    if (this.blinkTimer !== null) {
+      clearTimeout(this.blinkTimer);
+      this.blinkTimer = null;
+    }
+  }
+
+  pulseTyping(keyLabel = 'tap'): void {
     if (!this.root || this.root.classList.contains('pb-hidden')) return;
     const mood = this.root.dataset.mood as CatMood;
     if (mood !== 'studying' && mood !== 'typing') return;
 
     this.root.dataset.typing = 'true';
     if (this.keyPop) {
+      const jitterX = Math.round((Math.random() - 0.5) * 28);
+      this.keyPop.textContent = keyLabel;
+      this.keyPop.style.left = `calc(50% + ${jitterX}px)`;
       this.keyPop.classList.remove('pb-active');
       void this.keyPop.offsetWidth;
       this.keyPop.classList.add('pb-active');
     }
 
     const now = Date.now();
-    if (now - this.lastKeySoundAt > 95 && this.currentState?.soundEnabled) {
+    if (now - this.lastKeySoundAt > 85 && this.currentState?.soundEnabled) {
       this.lastKeySoundAt = now;
       playKeyTap(true);
     }
@@ -465,7 +530,7 @@ export class PurrBapOverlay {
     if (this.typingTimeout !== null) clearTimeout(this.typingTimeout);
     this.typingTimeout = window.setTimeout(() => {
       if (this.root) this.root.dataset.typing = 'false';
-    }, 280);
+    }, 300);
   }
 
   setPausedForHidden(hidden: boolean): void {
@@ -473,9 +538,11 @@ export class PurrBapOverlay {
     this.root.dataset.paused = hidden ? 'true' : 'false';
     if (hidden) {
       this.stopClockLoop();
+      this.stopBlinkLoop();
     } else if (this.currentState && this.currentState.phase !== 'idle') {
       this.updateClockDisplay();
       this.startClockLoop();
+      this.startBlinkLoop();
     }
   }
 

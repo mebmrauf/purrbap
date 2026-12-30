@@ -1,6 +1,6 @@
 {
   "name": "purrbap",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Purrs while you study. Baps when you stray. Zero-API cross-platform study companion extension.",

@@ -211,20 +211,50 @@
 
 .pb-key-pop {
   position: absolute;
-  left: 62px;
-  top: 96px;
-  width: 24px;
-  height: 16px;
-  border-radius: 4px;
-  background: #faf3e7;
-  border: 1.2px solid #3b2f28;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.16);
+  left: 50%;
+  top: 86px;
+  min-width: 24px;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: #fffdf8;
+  color: #2c2623;
+  border: 1.4px solid #3b2f28;
+  box-shadow: 0 2px 0 rgba(59, 47, 40, 0.22);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   opacity: 0;
   pointer-events: none;
+  z-index: 4;
 }
 
 .pb-key-pop.pb-active {
-  animation: pb-key-float 0.36s ease-out;
+  animation: pb-key-float 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Smooth live eye & mini-mouse tracking driven by CSS custom properties */
+.pb-pupil-left,
+.pb-pupil-right {
+  transform: translate(var(--pb-eye-x, 0px), var(--pb-eye-y, 0px));
+  transition: transform 0.08s linear;
+}
+
+.pb-mini-mouse {
+  transition: transform 0.1s linear;
+  transform: translate(calc(36px + var(--pb-mouse-x, 0px)), calc(162px + var(--pb-mouse-y, 0px)));
+}
+
+/* Natural periodic blink */
+.pb-root[data-blink="true"] .pb-eye-open {
+  opacity: 0;
+}
+
+.pb-root[data-blink="true"] .pb-eye-sleep {
+  display: inline;
 }
 
 /* Eye / pose state visibility */
@@ -443,8 +473,9 @@
 }
 
 @keyframes pb-key-float {
-  0% { opacity: 0.9; transform: translateY(0) scale(0.95); }
-  100% { opacity: 0; transform: translateY(-18px) scale(1.05); }
+  0% { opacity: 0.96; transform: translate(-50%, 6px) scale(0.92); }
+  55% { opacity: 1; transform: translate(-50%, -14px) scale(1.04); }
+  100% { opacity: 0; transform: translate(-50%, -26px) scale(0.96); }
 }
 
 @keyframes pb-swat-reach {
