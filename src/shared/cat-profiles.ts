@@ -408,7 +408,7 @@ export function buildCatSvg(
   ${tailMarkup}
 
   <g class="pb-body">
-    <path d="M74 114 C64 134, 62 158, 72 168 Q109 175 146 168 C156 158, 154 134, 144 114 Z" fill="${b.baseFur}" stroke="${b.outline}" stroke-width="2.3" stroke-linejoin="round"/>
+    <path d="M79 102 C65 128, 62 158, 72 168 Q109 175 146 168 C156 158, 153 128, 139 102 Z" fill="${b.baseFur}" stroke="${b.outline}" stroke-width="2.3" stroke-linejoin="round"/>
     ${bodyMarkings}
     ${neckAccessory}
     ${accessoryNeckMarkup}
