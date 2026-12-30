@@ -129,8 +129,8 @@ h1 {
 /* Segmented Tabs */
 .nav-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
   padding: 3px;
   background: var(--surface-soft);
   border-radius: 11px;
@@ -1192,4 +1192,51 @@ select:focus-visible {
 .win-form .text-input {
   height: 29px;
   font-size: 11.5px;
+}
+
+.win-preview-text {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.play-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.win-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 126px;
+  overflow-y: auto;
+}
+
+.win-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 11.5px;
+}
+
+.win-item-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.win-empty {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 2px 0 0;
 }

@@ -896,6 +896,8 @@ export class PurrBapOverlay {
       launchPeekaboo(this.root, this.toyLayer, this.getActivityCallbacks());
     } else if (action === 'bubbles' && this.toyLayer && this.root) {
       launchBubblePop(this.root, this.toyLayer, this.getActivityCallbacks());
+    } else if (action === 'playfight') {
+      this.triggerPlayFight();
     } else if (action === 'breathe') {
       this.setExpression('comforting', 22000);
       this.startBreathingSession(true);

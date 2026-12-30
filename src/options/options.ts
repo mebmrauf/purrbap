@@ -65,6 +65,9 @@ const whiskerLetterText = document.getElementById('whisker-letter-text')!;
 const askGiftBtn = document.getElementById('ask-gift-btn')!;
 const openFocusTabBtn = document.getElementById('open-focus-tab-btn')!;
 const copyFocusTabBtn = document.getElementById('copy-focus-tab-btn')!;
+const exportBackupBtn = document.getElementById('export-backup-btn')!;
+const importBackupBtn = document.getElementById('import-backup-btn')!;
+const importBackupFile = document.getElementById('import-backup-file') as HTMLInputElement;
 const focusTabMsg = document.getElementById('focus-tab-msg')!;
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -663,6 +666,48 @@ copyFocusTabBtn.addEventListener('click', async () => {
     focusTabMsg.textContent = 'Copied to clipboard.';
   } catch {
     focusTabMsg.textContent = url;
+  }
+});
+
+exportBackupBtn.addEventListener('click', async () => {
+  try {
+    const res = await send<{ ok: boolean; backup?: unknown }>({ type: 'EXPORT_BACKUP' });
+    if (!res?.ok || !res.backup) {
+      flashSaved('Could not export backup.', true);
+      return;
+    }
+    const blob = new Blob([JSON.stringify(res.backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `purrbap-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    flashSaved('Backup exported');
+  } catch {
+    flashSaved('Could not export backup.', true);
+  }
+});
+
+importBackupBtn.addEventListener('click', () => {
+  importBackupFile.value = '';
+  importBackupFile.click();
+});
+
+importBackupFile.addEventListener('change', async () => {
+  const file = importBackupFile.files?.[0];
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text()) as unknown;
+    const res = await send<{ ok: boolean; error?: string }>({ type: 'IMPORT_BACKUP', payload: parsed });
+    if (!res?.ok) {
+      flashSaved(res?.error || 'Invalid backup file.', true);
+      return;
+    }
+    await loadAll();
+    flashSaved('Backup imported');
+  } catch {
+    flashSaved('Could not read backup JSON file.', true);
   }
 });
 

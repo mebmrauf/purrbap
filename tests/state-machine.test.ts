@@ -4,6 +4,7 @@ import {
   advanceSessionPhase,
   applyDailyCheckIn,
   awardHangoutInteraction,
+  deleteSmallWin,
   earlyExitPhraseMatches,
   feedCatSnack,
   getEarlyExitPolicy,
@@ -17,7 +18,8 @@ import {
   setActiveToy,
   setUserFeeling,
   startFocusSession,
-  stopFocusSession
+  stopFocusSession,
+  updateSmallWin
 } from '../src/background/state-machine';
 import {
   createDefaultHabit,
@@ -207,5 +209,20 @@ describe('PurrBap session state machine', () => {
     expect(settings.wellnessNudgesEnabled).toBe(true);
     expect(settings.typingSound).toBe('thock');
     expect(settings.settingsVersion).toBe(2);
+  });
+
+  it('edits and deletes small wins safely without corrupting bounds', () => {
+    let habit = addSmallWin(createDefaultHabit(), 'First win');
+    habit = addSmallWin(habit, 'Second win');
+    expect(habit.smallWins).toEqual(['Second win', 'First win']);
+
+    habit = updateSmallWin(habit, 1, 'Edited first win');
+    expect(habit.smallWins[1]).toBe('Edited first win');
+    expect(updateSmallWin(habit, 9, 'Nope').smallWins).toHaveLength(2);
+    expect(updateSmallWin(habit, 0, '   ').smallWins[0]).toBe('Second win');
+
+    habit = deleteSmallWin(habit, 0);
+    expect(habit.smallWins).toEqual(['Edited first win']);
+    expect(deleteSmallWin(habit, -1).smallWins).toEqual(['Edited first win']);
   });
 });

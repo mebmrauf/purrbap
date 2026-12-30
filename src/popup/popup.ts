@@ -1,4 +1,5 @@
 import { earlyExitPhraseMatches, getEarlyExitPolicy } from '../background/state-machine';
+import { playBubblePop, playHighFive, playMeow, playMeowPair, playPurr, playSnackCrunch, playSoftBap, playWarningChirp, playYarnPop, setSfxVolume, unlockAudio } from '../content/sound';
 import { CAT_BREEDS, CAT_PERSONAS, buildCatSvg } from '../shared/cat-profiles';
 import { getBondInfo, getCareMoodLabel, getDayGreeting, getFeelingLine, pickCompanionLine } from '../shared/companion';
 import { ACCESSORY_COSTS } from '../shared/constants';
@@ -45,6 +46,7 @@ const jumpCompanionBtn = document.getElementById('jump-companion')!;
 
 const navTabs = Array.from(document.querySelectorAll('.nav-tab')) as HTMLButtonElement[];
 const panelHome = document.getElementById('panel-home')!;
+const panelPlay = document.getElementById('panel-play')!;
 const panelFocus = document.getElementById('panel-focus')!;
 const panelCompanion = document.getElementById('panel-companion')!;
 
@@ -58,16 +60,21 @@ const homeBondXp = document.getElementById('home-bond-xp')!;
 const homeBondFill = document.getElementById('home-bond-fill')!;
 const homePetBtn = document.getElementById('home-pet-btn')!;
 const homeFeedBtn = document.getElementById('home-feed-btn')!;
-const homeToyBtn = document.getElementById('home-toy-btn')!;
-const homeToyLabel = document.getElementById('home-toy-label')!;
 const homeBreatheBtn = document.getElementById('home-breathe-btn')!;
 const feelingBtns = Array.from(document.querySelectorAll('.feeling-chip')) as HTMLButtonElement[];
+const homeWinCount = document.getElementById('home-win-count')!;
+const homeWinPreview = document.getElementById('home-win-preview')!;
+const homeOpenPlayBtn = document.getElementById('home-open-play-btn')!;
 const winCount = document.getElementById('win-count')!;
 const winDrawBtn = document.getElementById('win-draw-btn')!;
 const winToggleBtn = document.getElementById('win-toggle-btn')!;
 const winForm = document.getElementById('win-form') as HTMLFormElement;
 const winInput = document.getElementById('win-input') as HTMLInputElement;
+const winList = document.getElementById('win-list')!;
 const homeFeedback = document.getElementById('home-feedback')!;
+const playFeedback = document.getElementById('play-feedback')!;
+const playLaunchToyBtn = document.getElementById('play-launch-toy-btn')!;
+const playToyBtns = Array.from(document.querySelectorAll('#play-toy-row button')) as HTMLButtonElement[];
 const homeFocusTitle = document.getElementById('home-focus-title')!;
 const homeFocusSub = document.getElementById('home-focus-sub')!;
 const homeQuickFocusBtn = document.getElementById('home-quick-focus-btn')!;
@@ -128,6 +135,7 @@ const lensToggle = document.getElementById('lens-toggle') as HTMLInputElement;
 const playHighfiveBtn = document.getElementById('play-highfive-btn')!;
 const playPeekabooBtn = document.getElementById('play-peekaboo-btn')!;
 const playBubblesBtn = document.getElementById('play-bubbles-btn')!;
+const playFightBtn = document.getElementById('play-fight-btn')!;
 const aiPill = document.getElementById('ai-pill')!;
 const aiPillText = document.getElementById('ai-pill-text')!;
 
@@ -169,13 +177,14 @@ function syncExitButtonState(): void {
   }
 }
 
-function switchTab(tab: 'home' | 'focus' | 'companion'): void {
+function switchTab(tab: 'home' | 'play' | 'focus' | 'companion'): void {
   for (const btn of navTabs) {
     const active = btn.dataset.tab === tab;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-selected', String(active));
   }
   panelHome.classList.toggle('hidden', tab !== 'home');
+  panelPlay.classList.toggle('hidden', tab !== 'play');
   panelFocus.classList.toggle('hidden', tab !== 'focus');
   panelCompanion.classList.toggle('hidden', tab !== 'companion');
 }
@@ -184,8 +193,61 @@ let homeFeedbackTimer: number | null = null;
 function showHomeFeedback(text: string): void {
   homeFeedback.textContent = text;
   homeFeedback.classList.remove('hidden');
+  playFeedback.textContent = text;
+  playFeedback.classList.remove('hidden');
   if (homeFeedbackTimer !== null) clearTimeout(homeFeedbackTimer);
-  homeFeedbackTimer = window.setTimeout(() => homeFeedback.classList.add('hidden'), 2400);
+  homeFeedbackTimer = window.setTimeout(() => {
+    homeFeedback.classList.add('hidden');
+    playFeedback.classList.add('hidden');
+  }, 2400);
+}
+
+let editingWinIndex: number | null = null;
+function renderWinJar(): void {
+  const wins = snapshot?.habit.smallWins ?? [];
+  homeWinCount.textContent = String(wins.length);
+  winCount.textContent = String(wins.length);
+  (winDrawBtn as HTMLButtonElement).disabled = wins.length === 0;
+  homeWinPreview.textContent = wins.length > 0
+    ? wins[0]
+    : 'Save one small win inside Play whenever something goes well.';
+
+  if (wins.length === 0) {
+    winList.innerHTML = `<p class="win-empty">No small wins saved yet.</p>`;
+    return;
+  }
+
+  winList.innerHTML = wins
+    .map(
+      (win, i) => `
+      <div class="win-item">
+        <span class="win-item-text" title="${escapeHtml(win)}">${escapeHtml(win)}</span>
+        <button type="button" class="link-btn" data-edit-win="${i}">Edit</button>
+        <button type="button" class="link-btn muted-link" data-del-win="${i}">Delete</button>
+      </div>`
+    )
+    .join('');
+
+  winList.querySelectorAll('[data-edit-win]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number((btn as HTMLButtonElement).dataset.editWin);
+      if (!Number.isInteger(idx) || !wins[idx]) return;
+      editingWinIndex = idx;
+      winInput.value = wins[idx];
+      winForm.classList.remove('hidden');
+      winInput.focus();
+    });
+  });
+
+  winList.querySelectorAll('[data-del-win]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const idx = Number((btn as HTMLButtonElement).dataset.delWin);
+      if (!Number.isInteger(idx)) return;
+      await send({ type: 'DELETE_SMALL_WIN', index: idx });
+      showHomeFeedback('Removed from win jar.');
+      await refresh();
+    });
+  });
 }
 
 function renderPresets(): void {
@@ -210,16 +272,14 @@ function renderCatViews(): void {
   homeBondTitle.textContent = `Lv ${bond.level} ${bond.title}`;
   homeBondXp.textContent = bond.xp >= bond.nextXp && bond.level === 4 ? 'Max bond' : `${bond.xp} / ${bond.nextXp} XP`;
   homeBondFill.style.width = `${Math.max(8, Math.round(bond.progress * 100))}%`;
-  const winTotal = snapshot?.habit.smallWins.length ?? 0;
-  winCount.textContent = String(winTotal);
-  (winDrawBtn as HTMLButtonElement).disabled = winTotal === 0;
+  renderWinJar();
   selectedToy = snapshot?.habit.activeToy ?? 'yarn';
-  homeToyLabel.textContent = selectedToy === 'butterfly' ? 'Chase' : selectedToy === 'feather' ? 'Feather' : 'Yarn';
-  for (const btn of toyBtns) {
+  for (const btn of [...toyBtns, ...playToyBtns]) {
     const active = btn.dataset.toy === selectedToy;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-pressed', String(active));
   }
+  playFightBtn.classList.toggle('hidden', snapshot?.settings.partnerCatEnabled === false);
   for (const btn of feelingBtns) {
     const active = btn.dataset.feeling === snapshot?.habit.lastFeeling;
     btn.classList.toggle('active', active);
@@ -459,37 +519,81 @@ async function refresh(): Promise<void> {
 }
 
 navTabs.forEach((btn, idx) => {
-  btn.addEventListener('click', () => switchTab((btn.dataset.tab as 'home' | 'focus' | 'companion') || 'home'));
+  btn.addEventListener('click', () => switchTab((btn.dataset.tab as 'home' | 'play' | 'focus' | 'companion') || 'home'));
   btn.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
       const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + navTabs.length) % navTabs.length;
       const target = navTabs[nextIdx];
       target.focus();
-      switchTab((target.dataset.tab as 'home' | 'focus' | 'companion') || 'home');
+      switchTab((target.dataset.tab as 'home' | 'play' | 'focus' | 'companion') || 'home');
     }
   });
 });
 
+function popupSfxEnabled(): boolean {
+  const s = snapshot?.settings;
+  if (!s || !s.soundEnabled || s.quietMode) return false;
+  setSfxVolume(s.sfxVolume ?? 0.85);
+  return true;
+}
+
+function playFallbackPopupSound(action: string): void {
+  if (!popupSfxEnabled()) return;
+  if (action === 'pet') {
+    playPurr(true);
+    window.setTimeout(() => playMeowPair(true), 180);
+  } else if (action === 'feed') {
+    playSnackCrunch(true);
+  } else if (action === 'yarn' || action === 'butterfly' || action === 'feather') {
+    playYarnPop(true);
+  } else if (action === 'highfive') {
+    window.setTimeout(() => playHighFive(true), 120);
+  } else if (action === 'peekaboo') {
+    window.setTimeout(() => playWarningChirp(true), 600);
+  } else if (action === 'bubbles') {
+    playBubblePop(true);
+  } else if (action === 'playfight') {
+    playMeow(true, 'angry', 0.9);
+    window.setTimeout(() => playSoftBap(true), 360);
+    window.setTimeout(() => playMeow(true, 'angry', 1.2), 480);
+  }
+}
+
 homePetBtn.addEventListener('click', async () => {
-  const res = await send<{ ok: boolean; earnedTreat?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'pet' });
+  unlockAudio(popupSfxEnabled());
+  const res = await send<{ ok: boolean; earnedTreat?: boolean; tabSoundRunning?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'pet' });
+  if (!res?.tabSoundRunning) playFallbackPopupSound('pet');
   const line = pickCompanionLine('petted', snapshot?.settings.companionLang ?? 'en', snapshot?.settings.catName ?? '');
   showHomeFeedback(res?.earnedTreat ? `${line} (+1 treat)` : line);
   await refresh();
 });
 
 homeFeedBtn.addEventListener('click', async () => {
-  const res = await send<{ ok: boolean; gourmet?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'feed' });
+  unlockAudio(popupSfxEnabled());
+  const res = await send<{ ok: boolean; gourmet?: boolean; tabSoundRunning?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'feed' });
+  if (!res?.tabSoundRunning) playFallbackPopupSound('feed');
   const line = pickCompanionLine('fed', snapshot?.settings.companionLang ?? 'en', snapshot?.settings.catName ?? '');
   showHomeFeedback(res?.gourmet ? `${line} (+6 bond XP)` : `${line} (+2 bond XP)`);
   await refresh();
 });
 
-homeToyBtn.addEventListener('click', async () => {
-  const res = await send<{ ok: boolean; earnedTreat?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: selectedToy });
+homeOpenPlayBtn.addEventListener('click', () => switchTab('play'));
+
+playLaunchToyBtn.addEventListener('click', async () => {
+  unlockAudio(popupSfxEnabled());
+  const res = await send<{ ok: boolean; earnedTreat?: boolean; tabSoundRunning?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: selectedToy });
+  if (!res?.tabSoundRunning) playFallbackPopupSound(selectedToy);
   const line = pickCompanionLine('hangout', snapshot?.settings.companionLang ?? 'en', snapshot?.settings.catName ?? '');
   showHomeFeedback(res?.earnedTreat ? `${line} (+1 treat)` : line);
   await refresh();
+});
+
+playFightBtn.addEventListener('click', async () => {
+  unlockAudio(popupSfxEnabled());
+  const res = await send<{ ok: boolean; tabSoundRunning?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'playfight' });
+  if (!res?.tabSoundRunning) playFallbackPopupSound('playfight');
+  showHomeFeedback('Play fight started on your active tab.');
 });
 
 homeBreatheBtn.addEventListener('click', async () => {
@@ -498,19 +602,25 @@ homeBreatheBtn.addEventListener('click', async () => {
 });
 
 playHighfiveBtn.addEventListener('click', async () => {
-  await send({ type: 'TRIGGER_OVERLAY_ACTION', action: 'highfive' });
+  unlockAudio(popupSfxEnabled());
+  const res = await send<{ ok: boolean; tabSoundRunning?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'highfive' });
+  if (!res?.tabSoundRunning) playFallbackPopupSound('highfive');
   showHomeFeedback('Tap the raised paw on your active tab!');
   await refresh();
 });
 
 playPeekabooBtn.addEventListener('click', async () => {
-  await send({ type: 'TRIGGER_OVERLAY_ACTION', action: 'peekaboo' });
+  unlockAudio(popupSfxEnabled());
+  const res = await send<{ ok: boolean; tabSoundRunning?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'peekaboo' });
+  if (!res?.tabSoundRunning) playFallbackPopupSound('peekaboo');
   showHomeFeedback('Peekaboo started on your active tab.');
   await refresh();
 });
 
 playBubblesBtn.addEventListener('click', async () => {
-  await send({ type: 'TRIGGER_OVERLAY_ACTION', action: 'bubbles' });
+  unlockAudio(popupSfxEnabled());
+  const res = await send<{ ok: boolean; tabSoundRunning?: boolean }>({ type: 'TRIGGER_OVERLAY_ACTION', action: 'bubbles' });
+  if (!res?.tabSoundRunning) playFallbackPopupSound('bubbles');
   showHomeFeedback('Pop the floating bubbles on your active tab.');
   await refresh();
 });
@@ -525,6 +635,8 @@ for (const btn of feelingBtns) {
 }
 
 winToggleBtn.addEventListener('click', () => {
+  editingWinIndex = null;
+  winInput.value = '';
   winForm.classList.toggle('hidden');
   if (!winForm.classList.contains('hidden')) winInput.focus();
 });
@@ -533,10 +645,16 @@ winForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = winInput.value.trim();
   if (!text) return;
-  await send({ type: 'ADD_SMALL_WIN', text });
+  if (editingWinIndex !== null) {
+    await send({ type: 'UPDATE_SMALL_WIN', index: editingWinIndex, text });
+    showHomeFeedback('Updated your small win.');
+  } else {
+    await send({ type: 'ADD_SMALL_WIN', text });
+    showHomeFeedback('Saved to your win jar (+2 bond XP).');
+  }
+  editingWinIndex = null;
   winInput.value = '';
   winForm.classList.add('hidden');
-  showHomeFeedback('Saved to your win jar (+2 bond XP).');
   await refresh();
 });
 
@@ -549,7 +667,7 @@ winDrawBtn.addEventListener('click', async () => {
   showHomeFeedback(`Past win: "${res.win}"`);
 });
 
-for (const btn of toyBtns) {
+for (const btn of [...toyBtns, ...playToyBtns]) {
   btn.addEventListener('click', async () => {
     const toy = (btn.dataset.toy as ToyType) || 'yarn';
     selectedToy = toy;

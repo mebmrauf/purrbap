@@ -36,6 +36,10 @@ export function unlockAudio(enabled = true): void {
   getCtx();
 }
 
+export function isAudioRunning(): boolean {
+  return Boolean(audioCtx && audioCtx.state === 'running');
+}
+
 export function playSoftBap(enabled: boolean): void {
   if (!enabled) return;
   const ctx = getCtx();

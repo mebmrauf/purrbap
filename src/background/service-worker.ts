@@ -50,6 +50,7 @@ import {
   applyDailyCheckIn,
   awardHangoutInteraction,
   awardTreats,
+  deleteSmallWin,
   feedCatSnack,
   grantExcusePass,
   pauseFocusSession,
@@ -63,7 +64,8 @@ import {
   setActiveToy,
   setUserFeeling,
   startFocusSession,
-  stopFocusSession
+  stopFocusSession,
+  updateSmallWin
 } from './state-machine';
 import { executeSafeTabSwat } from './tab-actions';
 
@@ -97,11 +99,15 @@ const VALID_SEARCH_ENGINES = new Set<SearchEngine>(['duckduckgo', 'brave', 'bing
 const VALID_TOYS = new Set<ToyType>(['yarn', 'butterfly', 'feather']);
 const VALID_FEELINGS = new Set(['good', 'tired', 'stressed', 'low']);
 
-async function safeSendToTab(tabId: number, message: OverlayPushMessage | OverlayActionMessage): Promise<void> {
+async function safeSendToTab(
+  tabId: number,
+  message: OverlayPushMessage | OverlayActionMessage
+): Promise<{ ok?: boolean; soundRunning?: boolean } | null> {
   try {
-    await chrome.tabs.sendMessage(tabId, message);
+    return (await chrome.tabs.sendMessage(tabId, message)) as { ok?: boolean; soundRunning?: boolean } | null;
   } catch {
     // Content script may not be injected on internal or discarded tabs
+    return null;
   }
 }
 
@@ -999,6 +1005,59 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
         return { ok: true, habit: nextHabit };
       }
 
+      case 'UPDATE_SMALL_WIN': {
+        const text = typeof rawMessage.text === 'string' ? rawMessage.text : '';
+        const nextHabit = await updateHabit((habit) => updateSmallWin(habit, rawMessage.index, text));
+        return { ok: true, habit: nextHabit };
+      }
+
+      case 'DELETE_SMALL_WIN': {
+        const nextHabit = await updateHabit((habit) => deleteSmallWin(habit, rawMessage.index));
+        return { ok: true, habit: nextHabit };
+      }
+
+      case 'EXPORT_BACKUP': {
+        const [settings, habit, stats] = await Promise.all([loadSettings(), loadHabit(), loadStats()]);
+        return {
+          ok: true,
+          backup: {
+            app: 'PurrBap',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            settings,
+            habit,
+            stats
+          }
+        };
+      }
+
+      case 'IMPORT_BACKUP': {
+        const payload = rawMessage.payload as { app?: unknown; settings?: unknown; habit?: unknown } | null;
+        if (!payload || typeof payload !== 'object' || payload.app !== 'PurrBap') {
+          return { ok: false, error: 'Invalid PurrBap backup file.' };
+        }
+        if (payload.settings && typeof payload.settings === 'object') {
+          const cleanPatch = sanitizeSettingsPatch(payload.settings);
+          await updateSettings((cur) => ({
+            ...cur,
+            ...cleanPatch,
+            catPosition: { ...cur.catPosition, ...(cleanPatch.catPosition ?? {}) },
+            semanticAi: { ...cur.semanticAi, ...(cleanPatch.semanticAi ?? {}) }
+          }));
+        }
+        if (payload.habit && typeof payload.habit === 'object') {
+          const h = payload.habit as Partial<{ smallWins: unknown; activeToy: unknown }>;
+          await saveHabit({ ...(await loadHabit()), ...(h as Record<string, unknown>) } as never);
+          // Re-run loadHabit sanitizer through updateHabit so every imported field is validated
+          const sanitized = await loadHabit();
+          await saveHabit(sanitized);
+        }
+        const [nextSettings, nextHabit, session] = await Promise.all([loadSettings(), loadHabit(), loadSession()]);
+        scheduleWellnessAlarm(nextSettings);
+        await broadcastOverlay(session, nextSettings, nextHabit.activeToy);
+        return { ok: true, settings: nextSettings, habit: nextHabit };
+      }
+
       case 'DRAW_SMALL_WIN': {
         const habit = await loadHabit();
         if (habit.smallWins.length === 0) {
@@ -1076,15 +1135,26 @@ chrome.runtime.onMessage.addListener((rawMessage: RuntimeRequest, sender, sendRe
           return habit;
         });
 
+        let tabSoundRunning = false;
         if (activeTab?.id !== undefined) {
-          await safeSendToTab(activeTab.id, {
+          const tabRes = await safeSendToTab(activeTab.id, {
             type: 'OVERLAY_ACTION',
             action: rawMessage.action,
             giftKind,
             text: giftText
           });
+          tabSoundRunning = Boolean(tabRes?.soundRunning);
         }
-        return { ok: true, bondXp: nextHabit.bondXp, treats: nextHabit.treats, earnedTreat, gourmet, giftKind, text: giftText };
+        return {
+          ok: true,
+          bondXp: nextHabit.bondXp,
+          treats: nextHabit.treats,
+          earnedTreat,
+          gourmet,
+          giftKind,
+          text: giftText,
+          tabSoundRunning
+        };
       }
 
       case 'SET_SOUNDSCAPE': {

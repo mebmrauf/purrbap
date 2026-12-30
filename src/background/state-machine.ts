@@ -352,6 +352,26 @@ export function addSmallWin(habit: HabitData, rawText: string, now = Date.now())
   };
 }
 
+export function updateSmallWin(habit: HabitData, index: number, rawText: string): HabitData {
+  const clean = rawText.trim().slice(0, 120);
+  if (!clean || !Number.isInteger(index) || index < 0 || index >= habit.smallWins.length) {
+    return habit;
+  }
+  const next = [...habit.smallWins];
+  next[index] = clean;
+  return { ...habit, smallWins: next };
+}
+
+export function deleteSmallWin(habit: HabitData, index: number): HabitData {
+  if (!Number.isInteger(index) || index < 0 || index >= habit.smallWins.length) {
+    return habit;
+  }
+  return {
+    ...habit,
+    smallWins: habit.smallWins.filter((_, i) => i !== index)
+  };
+}
+
 export function recordCalmBreath(habit: HabitData, now = Date.now()): HabitData {
   return {
     ...habit,

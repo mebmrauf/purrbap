@@ -1,7 +1,7 @@
 import type { OverlayActionMessage, OverlayPushMessage, PurrBapSnapshot, RuntimeRequest, SessionPhase } from '../shared/types';
 import { extractPageMeta, getActiveYouTubeMiniplayerKey } from './metadata';
 import { PurrBapOverlay } from './overlay';
-import { unlockAudio } from './sound';
+import { isAudioRunning, unlockAudio } from './sound';
 
 function tryCloseYouTubeMiniplayer(): boolean {
   if (!window.location.hostname.includes('youtube.com')) return false;
@@ -190,10 +190,11 @@ if (!win.__purrbapLoaded) {
   }
 
   // Receive state pushes and companion actions from the background service worker
-  chrome.runtime.onMessage.addListener((msg: OverlayPushMessage | OverlayActionMessage, sender) => {
+  chrome.runtime.onMessage.addListener((msg: OverlayPushMessage | OverlayActionMessage, sender, sendResponse) => {
     if (sender.id !== chrome.runtime.id || !msg) return;
     if (msg.type === 'OVERLAY_ACTION') {
       overlay.triggerExternalAction(msg.action, msg.text, msg.giftKind);
+      sendResponse({ ok: true, soundRunning: isAudioRunning() });
       return;
     }
     if (msg.type === 'OVERLAY_UPDATE') {

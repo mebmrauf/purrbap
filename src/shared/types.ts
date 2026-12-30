@@ -262,7 +262,7 @@ export interface OverlayPushMessage {
 
 export interface OverlayActionMessage {
   type: 'OVERLAY_ACTION';
-  action: 'pet' | 'yarn' | 'cheer' | 'feed' | 'boop' | 'nap' | 'wellness' | 'breathe' | 'gift' | 'butterfly' | 'feather' | 'highfive' | 'peekaboo' | 'bubbles' | 'mood-good' | 'mood-tired' | 'mood-stressed' | 'mood-low';
+  action: 'pet' | 'yarn' | 'cheer' | 'feed' | 'boop' | 'nap' | 'wellness' | 'breathe' | 'gift' | 'butterfly' | 'feather' | 'highfive' | 'peekaboo' | 'bubbles' | 'playfight' | 'mood-good' | 'mood-tired' | 'mood-stressed' | 'mood-low';
   text?: string;
   giftKind?: GiftKind;
 }
@@ -287,7 +287,11 @@ export type RuntimeRequest =
   | { type: 'FEED_CAT' }
   | { type: 'BOOP_CAT' }
   | { type: 'ADD_SMALL_WIN'; text: string }
+  | { type: 'UPDATE_SMALL_WIN'; index: number; text: string }
+  | { type: 'DELETE_SMALL_WIN'; index: number }
   | { type: 'DRAW_SMALL_WIN' }
+  | { type: 'EXPORT_BACKUP' }
+  | { type: 'IMPORT_BACKUP'; payload: unknown }
   | { type: 'LOG_BREATH' }
   | { type: 'LOG_GIFT' }
   | { type: 'SET_FEELING'; feeling: UserFeeling }
