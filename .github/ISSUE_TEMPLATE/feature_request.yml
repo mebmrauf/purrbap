@@ -1,0 +1,26 @@
+name: Feature Request
+description: Suggest a smart feature, site adapter, or companion cat idea.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or idea
+      description: What problem does this solve for students or focused workers?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed design
+      description: Remember PurrBap stays 100% local with zero external API keys.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Quick checks
+      options:
+        - label: Works locally without external API keys or telemetry
+          required: true

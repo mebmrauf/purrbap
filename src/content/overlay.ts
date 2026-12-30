@@ -71,6 +71,14 @@ export class PurrBapOverlay {
 
     const bubble = document.createElement('div');
     bubble.className = 'pb-bubble pb-hidden';
+    // Prevent host sites (e.g. YouTube shortcuts like p/k/f/m/space) from stealing keys typed in our Shadow DOM inputs
+    for (const evtName of ['keydown', 'keyup', 'keypress'] as const) {
+      bubble.addEventListener(evtName, (e) => {
+        if ((e.target as HTMLElement | null)?.closest('input, textarea')) {
+          e.stopPropagation();
+        }
+      });
+    }
 
     const stage = document.createElement('div');
     stage.className = 'pb-stage';
@@ -121,6 +129,7 @@ export class PurrBapOverlay {
 
   private setupDrag(handle: HTMLElement): void {
     let dragging = false;
+    let moved = false;
     let startX = 0;
     let startY = 0;
     let startRight = 24;
@@ -130,6 +139,7 @@ export class PurrBapOverlay {
       if ((e.target as HTMLElement)?.closest('button')) return;
       if (!this.root) return;
       dragging = true;
+      moved = false;
       startX = e.clientX;
       startY = e.clientY;
       startRight = parseFloat(this.root.style.right || '24');
@@ -141,6 +151,7 @@ export class PurrBapOverlay {
       if (!dragging || !this.root) return;
       const dx = startX - e.clientX;
       const dy = startY - e.clientY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
       const right = Math.max(8, Math.min(window.innerWidth - 190, startRight + dx));
       const bottom = Math.max(8, Math.min(window.innerHeight - 190, startBottom + dy));
       this.root.style.right = `${Math.round(right)}px`;
@@ -150,11 +161,43 @@ export class PurrBapOverlay {
     handle.addEventListener('pointerup', () => {
       if (!dragging || !this.root) return;
       dragging = false;
+      if (!moved) {
+        this.showCheer();
+        return;
+      }
       this.callbacks.onSavePosition({
         right: Math.round(parseFloat(this.root.style.right || '24')),
         bottom: Math.round(parseFloat(this.root.style.bottom || '24'))
       });
     });
+  }
+
+  private showCheer(): void {
+    if (!this.root) return;
+    const mood = this.root.dataset.mood as CatMood;
+    if (mood !== 'studying' && mood !== 'typing' && mood !== 'break') return;
+
+    const lines = [
+      'Great focus. Keep going.',
+      'You have got this.',
+      'Steady progress beats cramming.',
+      'Nice pace right now.'
+    ];
+    const line = lines[Math.floor(Math.random() * lines.length)];
+
+    this.root.dataset.cheer = 'false';
+    void this.root.offsetWidth;
+    this.root.dataset.cheer = 'true';
+
+    this.root.querySelector('.pb-cheer-toast')?.remove();
+    const toast = document.createElement('div');
+    toast.className = 'pb-cheer-toast';
+    toast.textContent = line;
+    this.root.insertBefore(toast, this.root.firstChild);
+    window.setTimeout(() => {
+      toast.remove();
+      if (this.root) this.root.dataset.cheer = 'false';
+    }, 2200);
   }
 
   applyUpdate(msg: OverlayPushMessage): void {

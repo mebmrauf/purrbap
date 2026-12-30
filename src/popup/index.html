@@ -119,9 +119,30 @@
             </div>
           </div>
           <p class="active-goal" id="active-goal">Focus session active</p>
-          <div class="btn-row">
+          <div class="btn-row" id="active-btn-row">
             <button id="pause-btn" class="btn-secondary">Pause</button>
             <button id="stop-btn" class="btn-danger">End session</button>
+          </div>
+          <div class="exit-guard hidden" id="exit-guard">
+            <div class="exit-guard-top">
+              <div class="exit-cat" id="exit-cat-preview"></div>
+              <div class="exit-copy">
+                <strong>Quitting early?</strong>
+                <span id="exit-message">You will lose 10 treats if you stop now.</span>
+              </div>
+            </div>
+            <input
+              id="exit-confirm-input"
+              class="text-input hidden"
+              type="text"
+              maxlength="80"
+              placeholder="Type your study goal to confirm"
+              style="margin-top:8px;"
+            />
+            <div class="btn-row" style="margin-top:8px;">
+              <button type="button" id="exit-keep-btn" class="btn-primary">Keep studying</button>
+              <button type="button" id="exit-confirm-btn" class="btn-danger" disabled>Wait 5s</button>
+            </div>
           </div>
         </section>
 

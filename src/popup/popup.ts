@@ -1,3 +1,4 @@
+import { earlyExitPhraseMatches, getEarlyExitPolicy } from '../background/state-machine';
 import { CAT_BREEDS, CAT_PERSONAS, buildCatSvg } from '../shared/cat-profiles';
 import { ACCESSORY_COSTS } from '../shared/constants';
 import type {
@@ -61,6 +62,13 @@ const strictnessBtns = Array.from(document.querySelectorAll('#strictness-group b
 const startBtn = document.getElementById('start-btn')!;
 const pauseBtn = document.getElementById('pause-btn')!;
 const stopBtn = document.getElementById('stop-btn')!;
+const activeBtnRow = document.getElementById('active-btn-row')!;
+const exitGuard = document.getElementById('exit-guard')!;
+const exitCatPreview = document.getElementById('exit-cat-preview')!;
+const exitMessage = document.getElementById('exit-message')!;
+const exitConfirmInput = document.getElementById('exit-confirm-input') as HTMLInputElement;
+const exitKeepBtn = document.getElementById('exit-keep-btn')!;
+const exitConfirmBtn = document.getElementById('exit-confirm-btn') as HTMLButtonElement;
 const ringFill = document.getElementById('ring-fill')!;
 const phaseBadge = document.getElementById('phase-badge')!;
 const sessionClock = document.getElementById('session-clock')!;
@@ -97,6 +105,36 @@ let selectedPersona: CatPersona = 'female';
 let selectedAccessory: CatAccessory = 'none';
 let selectedSound: SoundscapeType = 'off';
 let tickTimer: number | null = null;
+let exitCooldownTimer: number | null = null;
+let exitRemainingSec = 0;
+let exitExpectedPhrase = '';
+let exitRequireTyping = false;
+
+function resetExitGuard(): void {
+  if (exitCooldownTimer !== null) {
+    clearInterval(exitCooldownTimer);
+    exitCooldownTimer = null;
+  }
+  exitGuard.classList.add('hidden');
+  activeBtnRow.classList.remove('hidden');
+  exitConfirmInput.value = '';
+  exitConfirmInput.classList.add('hidden');
+  exitConfirmBtn.disabled = true;
+}
+
+function syncExitButtonState(): void {
+  const typedOk = !exitRequireTyping || earlyExitPhraseMatches(exitConfirmInput.value, exitExpectedPhrase);
+  if (exitRemainingSec > 0) {
+    exitConfirmBtn.disabled = true;
+    exitConfirmBtn.textContent = `Wait ${exitRemainingSec}s`;
+  } else if (!typedOk) {
+    exitConfirmBtn.disabled = true;
+    exitConfirmBtn.textContent = 'Type to confirm';
+  } else {
+    exitConfirmBtn.disabled = false;
+    exitConfirmBtn.textContent = 'End anyway';
+  }
+}
 
 function switchTab(tab: 'focus' | 'companion'): void {
   for (const btn of navTabs) {
@@ -263,6 +301,7 @@ function render(): void {
   }
 
   if (session.phase === 'idle') {
+    resetExitGuard();
     headerStatus.textContent = 'Ready to focus';
     idleView.classList.remove('hidden');
     activeView.classList.add('hidden');
@@ -397,7 +436,71 @@ pauseBtn.addEventListener('click', async () => {
 });
 
 stopBtn.addEventListener('click', async () => {
+  if (!snapshot) return;
+  const policy = getEarlyExitPolicy(
+    snapshot.session.phase,
+    snapshot.settings.strictness,
+    snapshot.session.goal
+  );
+
+  if (!policy.requireConfirm) {
+    await send({ type: 'STOP_SESSION' });
+    resetExitGuard();
+    await refresh();
+    return;
+  }
+
+  // Show strictness-based early-exit guard with disappointed cat
+  activeBtnRow.classList.add('hidden');
+  exitGuard.classList.remove('hidden');
+  exitCatPreview.innerHTML = buildCatSvg(selectedBreed, selectedPersona, {
+    width: 46,
+    height: 42,
+    interactive: false,
+    accessory: selectedAccessory
+  });
+
+  const remMs =
+    snapshot.session.pausedRemainingMs !== null
+      ? snapshot.session.pausedRemainingMs
+      : snapshot.session.endsAt !== null
+        ? snapshot.session.endsAt - Date.now()
+        : 0;
+  const remMin = Math.max(1, Math.ceil(remMs / 60000));
+  exitMessage.textContent = `${remMin}m left. You lose 10 treats if you quit early.`;
+
+  exitRequireTyping = policy.requireTyping;
+  exitExpectedPhrase = policy.expectedPhrase;
+  exitRemainingSec = policy.cooldownSeconds;
+
+  if (exitRequireTyping) {
+    exitConfirmInput.classList.remove('hidden');
+    exitConfirmInput.placeholder = `Type "${exitExpectedPhrase}" to confirm`;
+    exitConfirmInput.value = '';
+    exitConfirmInput.focus();
+  } else {
+    exitConfirmInput.classList.add('hidden');
+  }
+
+  syncExitButtonState();
+  if (exitCooldownTimer !== null) clearInterval(exitCooldownTimer);
+  exitCooldownTimer = window.setInterval(() => {
+    exitRemainingSec = Math.max(0, exitRemainingSec - 1);
+    syncExitButtonState();
+    if (exitRemainingSec === 0 && exitCooldownTimer !== null) {
+      clearInterval(exitCooldownTimer);
+      exitCooldownTimer = null;
+    }
+  }, 1000);
+});
+
+exitKeepBtn.addEventListener('click', resetExitGuard);
+exitConfirmInput.addEventListener('input', syncExitButtonState);
+
+exitConfirmBtn.addEventListener('click', async () => {
+  if (exitConfirmBtn.disabled) return;
   await send({ type: 'STOP_SESSION' });
+  resetExitGuard();
   await refresh();
 });
 

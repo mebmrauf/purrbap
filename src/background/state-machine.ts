@@ -1,6 +1,47 @@
 import { STRICTNESS_CONFIG } from '../shared/constants';
 import { normalizeHost } from '../shared/hash';
-import type { DailyStats, HabitData, ParkedTab, SessionState, Settings } from '../shared/types';
+import type { DailyStats, HabitData, ParkedTab, SessionState, Settings, StrictnessLevel } from '../shared/types';
+
+export interface EarlyExitPolicy {
+  requireConfirm: boolean;
+  cooldownSeconds: number;
+  requireTyping: boolean;
+  expectedPhrase: string;
+}
+
+export function getEarlyExitPolicy(
+  phase: SessionState['phase'],
+  strictness: StrictnessLevel,
+  goal: string
+): EarlyExitPolicy {
+  if (phase !== 'studying' || strictness === 'chill') {
+    return { requireConfirm: false, cooldownSeconds: 0, requireTyping: false, expectedPhrase: '' };
+  }
+  if (strictness === 'strict') {
+    return {
+      requireConfirm: true,
+      cooldownSeconds: 10,
+      requireTyping: true,
+      expectedPhrase: goal.trim() || 'quit'
+    };
+  }
+  return {
+    requireConfirm: true,
+    cooldownSeconds: 5,
+    requireTyping: false,
+    expectedPhrase: ''
+  };
+}
+
+export function earlyExitPhraseMatches(typed: string, expected: string): boolean {
+  const cleanTyped = typed.trim().toLowerCase();
+  const cleanExpected = expected.trim().toLowerCase();
+  if (!cleanExpected) return true;
+  if (cleanTyped === cleanExpected) return true;
+  const words = cleanExpected.split(/\s+/).filter((w) => w.length >= 3);
+  if (words.length === 0) return cleanTyped === cleanExpected;
+  return words.filter((w) => cleanTyped.includes(w)).length / words.length >= 0.7;
+}
 
 export function startFocusSession(
   session: SessionState,

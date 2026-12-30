@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   advanceSessionPhase,
+  earlyExitPhraseMatches,
+  getEarlyExitPolicy,
   grantExcusePass,
   pauseFocusSession,
   recordBapStats,
@@ -103,5 +105,24 @@ describe('PurrBap session state machine', () => {
     const nextStats = recordBapStats(pass.stats, 'instagram.com');
     expect(nextStats.tabsBapped).toBe(1);
     expect(nextStats.bapsByHost['instagram.com']).toBe(1);
+  });
+
+  it('scales early-exit friction by strictness and phase', () => {
+    expect(getEarlyExitPolicy('break', 'strict', 'Math').requireConfirm).toBe(false);
+    expect(getEarlyExitPolicy('studying', 'chill', 'Math').requireConfirm).toBe(false);
+
+    const balanced = getEarlyExitPolicy('studying', 'balanced', 'BIO120 cells');
+    expect(balanced.requireConfirm).toBe(true);
+    expect(balanced.cooldownSeconds).toBe(5);
+    expect(balanced.requireTyping).toBe(false);
+
+    const strict = getEarlyExitPolicy('studying', 'strict', 'BIO120 cells');
+    expect(strict.requireConfirm).toBe(true);
+    expect(strict.cooldownSeconds).toBe(10);
+    expect(strict.requireTyping).toBe(true);
+    expect(strict.expectedPhrase).toBe('BIO120 cells');
+
+    expect(earlyExitPhraseMatches('bio120 cells', 'BIO120 cells')).toBe(true);
+    expect(earlyExitPhraseMatches('nope', 'BIO120 cells')).toBe(false);
   });
 });
