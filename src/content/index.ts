@@ -302,6 +302,46 @@ if (!win.__purrbapLoaded) {
     }, 2000);
   }
 
+  // Keep overlay in sync if storage updates while a broadcast message is missed
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'local' || !changes.purrbap_settings) return;
+    void sendRuntime<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' }).then((snap) => {
+      if (!snap || !snap.session || !snap.settings) return;
+      currentPhase = snap.session.phase;
+      currentSoundEnabled = snap.settings.soundEnabled && !snap.settings.quietMode;
+      overlay.applyUpdate({
+        type: 'OVERLAY_UPDATE',
+        phase: snap.session.phase,
+        mood: snap.session.phase === 'break' ? 'break' : 'studying',
+        breed: snap.settings.catBreed,
+        persona: snap.settings.catPersona,
+        accessory: snap.settings.catAccessory,
+        catName: snap.settings.catName,
+        companionLang: snap.settings.companionLang,
+        showWhenIdle: snap.settings.showWhenIdle,
+        companionPaused: snap.settings.companionPaused,
+        partnerCatEnabled: snap.settings.partnerCatEnabled,
+        roamingEnabled: snap.settings.roamingEnabled,
+        focusLensEnabled: snap.settings.focusLensEnabled,
+        goal: snap.session.goal,
+        endsAt: snap.session.endsAt,
+        pausedRemainingMs: snap.session.pausedRemainingMs,
+        minimized: snap.settings.catMinimized,
+        position: snap.settings.catPosition,
+        soundEnabled: snap.settings.soundEnabled,
+        quietMode: snap.settings.quietMode,
+        sfxVolume: snap.settings.sfxVolume,
+        typingSound: snap.settings.typingSound,
+        soundscape: snap.settings.soundscape,
+        roomTheme: snap.settings.roomTheme,
+        roomProps: snap.settings.roomProps,
+        showRoomOnPages: snap.settings.showRoomOnPages,
+        interventionStyle: snap.settings.interventionStyle,
+        activeToy: snap.habit.activeToy
+      });
+    });
+  });
+
   // Hydrate immediately on load so the cat appears right away
   void sendRuntime<PurrBapSnapshot>({ type: 'GET_SNAPSHOT' }).then((snap) => {
     if (!snap || !snap.session || !snap.settings) return;
